@@ -29,14 +29,12 @@ class GeometryWorker:
             text=True, encoding="utf-8", bufsize=1,
         )
 
-    def evaluate(self, params, *, repair=False, anchor=None):
+    def _request(self, op, payload):
         with self.lock:
             if self.process is None or self.process.poll() is not None:
                 self._start()
             try:
-                self.process.stdin.write(json.dumps({"op": "evaluate", "payload": {
-                    "params": params, "repair": repair, "anchor": anchor,
-                }}, ensure_ascii=False) + "\n")
+                self.process.stdin.write(json.dumps({"op": op, "payload": payload}, ensure_ascii=False) + "\n")
                 self.process.stdin.flush()
                 with selectors.DefaultSelector() as selector:
                     selector.register(self.process.stdout, selectors.EVENT_READ)
@@ -53,6 +51,15 @@ class GeometryWorker:
             except (BrokenPipeError, OSError, json.JSONDecodeError) as exc:
                 self._close_unlocked()
                 raise GeometryError("几何工具连接中断，本次操作没有提交。") from exc
+
+    def evaluate(self, params, *, repair=False, anchor=None):
+        return self._request("evaluate", {"params": params, "repair": repair, "anchor": anchor})
+
+    def evaluate_hexagon(self, params, *, repair=True, anchor=None):
+        return self._request("evaluate_hexagon", {"params": params, "repair": repair, "anchor": anchor})
+
+    def audit_polygons(self, payload):
+        return self._request("audit_polygons", payload)
 
     def _close_unlocked(self):
         if self.process:
