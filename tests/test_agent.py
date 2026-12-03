@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from wenzao.server import create_app
-from wenzao.settings import ModelSettings
+from wenzao.settings import ModelSettings, framework_status
 from protocol_fixture import scripted_endpoint, SUCCESS
 
 
@@ -26,7 +26,8 @@ def test_real_framework_calls_registered_geometry_tools(tmp_path):
     assert task["status"]=="passed", task
     assert task["analysis"]["geometry_clear"] is True
     assert task["agent"]["framework"]=="openjiuwen"
-    assert task["agent"]["version"]=="0.1.19.post3"
+    assert task["agent"]["version"]==framework_status()["version"]
+    assert task["agent"]["version"].startswith("0.1.21")
     assert task["agent"]["verified_live_model"] is False
     assert task["agent"]["protocol_fixture"] is True
     assert task["agent"]["tool_calls"]==5

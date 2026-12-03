@@ -1,2 +1,2 @@
 -r requirements.txt
-openjiuwen==0.1.19.post3
+openjiuwen>=0.1.21,<0.2
