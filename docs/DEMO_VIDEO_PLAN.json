@@ -1,0 +1,115 @@
+{
+  "title": "纹造智作 · 真实 Agent 演示",
+  "team": "猫猫队 · v0.2.0",
+  "notice": "本机合成旁白；数字几何通过不代表实物验证通过",
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "把想法变成\n可检查的纸样",
+      "bullets": [
+        "面向纸艺初学者",
+        "固定单面 90×140 mm",
+        "真实 MiMo + openJiuwen"
+      ],
+      "narration": "纹造智作面向纸艺初学者，把自然语言要求变成可检查的纸样。本片整理真实运行截图，省略等待过程，使用本机合成旁白。",
+      "image": "../evidence/demo/cloud-home.jpg",
+      "duration": 16
+    },
+    {
+      "id": "cloud_brief",
+      "title": "01 自然语言\n生成云纹",
+      "bullets": [
+        "像云一样流动",
+        "连接处粗一些",
+        "模型选择工具执行"
+      ],
+      "narration": "这次输入希望像云一样流动，连接处粗一些。小米模型通过openJiuwen选择云纹，并调用生成、修补和检查工具。",
+      "image": "../evidence/demo/cloud-home.jpg",
+      "duration": 16
+    },
+    {
+      "id": "cloud_inspection",
+      "title": "02 工具执行\n独立复检",
+      "bullets": [
+        "实际新增 3 处连接",
+        "0 处悬空 · 0 项提醒",
+        "几何程序决定是否通过"
+      ],
+      "narration": "工具实际添加三处连接，独立复检显示零处悬空、零项提醒。是否通过由几何程序决定，模型不能自行宣布通过。",
+      "image": "../evidence/demo/cloud-tools.jpg",
+      "duration": 16
+    },
+    {
+      "id": "protected_conflict",
+      "title": "03 硬约束冲突\n先停下来",
+      "bullets": [
+        "中心必须原样保留",
+        "1 处悬空 · 2 项提醒",
+        "中心保持不变"
+      ],
+      "narration": "第二个任务要求团花中心原样保留。纸样有一处悬空、两项提醒。自动修补会改变保护区，所以系统停在待确认。",
+      "image": "../evidence/demo/protected-result.jpg",
+      "duration": 20
+    },
+    {
+      "id": "explicit_confirmation",
+      "title": "04 修改条件\n需要明确确认",
+      "bullets": [
+        "违规候选未采用",
+        "未通过时禁用打印",
+        "用户点击后才能解除"
+      ],
+      "narration": "模型尝试调整参数，仍被程序拒绝。中心保护保持不变，未通过时禁用打印和纸样下载，只提供明确的确认入口。",
+      "image": "../evidence/demo/protected-confirm.jpg",
+      "duration": 14
+    },
+    {
+      "id": "unlocked_revision",
+      "title": "05 同一任务\n确认后再修补",
+      "bullets": [
+        "同一任务进入版本 2",
+        "解除中心保护有记录",
+        "独立复检后才允许交付"
+      ],
+      "narration": "用户确认允许修改中心后，同一任务进入第二版。轨迹记录本次确认，中心解除锁定，再次检查后通过。",
+      "image": "../evidence/demo/unlocked-tools.jpg",
+      "duration": 18
+    },
+    {
+      "id": "print_delivery",
+      "title": "06 导出与打印\n形成交付闭环",
+      "bullets": [
+        "SVG、JSON、两页打印 HTML",
+        "每张 A4 两个面板",
+        "100% 比例与校准线"
+      ],
+      "narration": "通过后的纸样可以导出。每张A四包含两个面板，打印相同纸样两份组成四面外壳。先量校准线，再尝试裁切装配。",
+      "image": "../evidence/demo/print-panels.jpg",
+      "duration": 18
+    },
+    {
+      "id": "validation_scope",
+      "title": "验证范围\n按证据说明",
+      "bullets": [
+        "36 项软件检查通过",
+        "3 条真实模型开发场景",
+        "不声称通用成功率"
+      ],
+      "narration": "现有三十六项软件检查通过，也保留三条真实模型开发场景。它们参与了开发，不是独立评测，不能当作通用成功率。",
+      "image": "../evidence/demo/validation-slide.png",
+      "duration": 20
+    },
+    {
+      "id": "next_validation",
+      "title": "先试制\n再验证用户价值",
+      "bullets": [
+        "既有代码和 AI 协作已披露",
+        "实物与用户收益尚未验证",
+        "下一步：试制及用户观察"
+      ],
+      "narration": "既有几何代码和人工智能协作已披露。纸张强度、实物制作及初学者收益尚未验证。下一步先试制，再开展用户观察。",
+      "image": null,
+      "duration": 15
+    }
+  ]
+}

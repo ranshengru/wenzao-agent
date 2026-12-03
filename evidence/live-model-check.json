@@ -1,0 +1,77 @@
+{
+  "result": "passed",
+  "framework": {
+    "framework": "openjiuwen",
+    "version": "0.1.19.post3",
+    "model": "mimo-v2.6-flash",
+    "verified_live_model": true,
+    "protocol_fixture": false,
+    "tool_calls": 5,
+    "duration_s": 19.32
+  },
+  "analysis": {
+    "island_count": 0,
+    "warning_count": 0,
+    "warnings": [],
+    "bridge_count": 1,
+    "protected_unchanged": false,
+    "geometry_clear": true,
+    "added_area_mm2": 17.9126709279808,
+    "cut_ratio": 0.10121560849233846
+  },
+  "trace": [
+    {
+      "step": 1,
+      "tool": "model_decision",
+      "summary": "Agent 选择调用：generate_design。"
+    },
+    {
+      "step": 2,
+      "tool": "generate_design",
+      "summary": "按 Agent 提交的合法参数生成候选纸样。"
+    },
+    {
+      "step": 3,
+      "tool": "model_decision",
+      "summary": "Agent 选择调用：inspect_design。"
+    },
+    {
+      "step": 4,
+      "tool": "inspect_design",
+      "summary": "独立复检：1处悬空纸块、1项提示。"
+    },
+    {
+      "step": 5,
+      "tool": "model_decision",
+      "summary": "Agent 选择调用：repair_design。"
+    },
+    {
+      "step": 6,
+      "tool": "repair_design",
+      "summary": "实际添加1处连接，等待独立复检。"
+    },
+    {
+      "step": 7,
+      "tool": "model_decision",
+      "summary": "Agent 选择调用：inspect_design。"
+    },
+    {
+      "step": 8,
+      "tool": "inspect_design",
+      "summary": "独立复检：0处悬空纸块、0项提示。"
+    },
+    {
+      "step": 9,
+      "tool": "model_decision",
+      "summary": "Agent 选择调用：export_project。"
+    },
+    {
+      "step": 10,
+      "tool": "export_project",
+      "summary": "当前候选可通过受校验的下载接口交付。"
+    }
+  ],
+  "verified_live_model": true,
+  "check_kind": "live-model",
+  "notice": "Scripted protocol fixtures verify integration, not model quality or physical fabrication."
+}

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5ef">
+    <meta name="description" content="纹造智作：固定规格纸艺外壳的约束式设计与修补助手。">
+    <title>纹造智作 · 纸艺设计助手</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="纹造智作首页">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="brand-name">纹造智作<span class="brand-dot">.</span></span>
+        </a>
+        <div class="topbar-note"><span class="status-light" aria-hidden="true"></span><span id="mode-label">正在连接本地工具…</span></div>
+      </header>
+
+      <main id="top">
+        <section class="intro" aria-labelledby="page-title">
+          <div class="intro-copy">
+            <p class="eyebrow">PAPER OBJECT STUDIO <span>·</span> 01 / DESIGN</p>
+            <h1 id="page-title">让纹样，<em>长成</em>纸艺。</h1>
+            <p class="intro-text">为固定尺寸的四面纸艺外壳，设计、检查并修补单面纸样。</p>
+          </div>
+          <div class="spec-card" aria-label="纸样规格">
+            <span class="spec-label">纸样规格</span>
+            <span class="spec-size">90 <small>×</small> 140 <small>mm</small></span>
+            <span class="spec-note">单面打印 · 两张 A4</span>
+            <svg class="spec-drawing" viewBox="0 0 96 50" role="img" aria-label="单面纸样示意">
+              <path d="M31 3h34v44H31z" fill="none" stroke="currentColor" stroke-width="1.15"/>
+              <path d="M35 8h26M35 42h26" stroke="currentColor" stroke-width=".8" stroke-dasharray="2 2"/>
+              <path d="M43 26c3-7 7-7 10 0s7 7 10 0" fill="none" stroke="currentColor" stroke-width="1.1"/>
+            </svg>
+          </div>
+        </section>
+
+        <section class="workspace" aria-label="设计工作区">
+          <aside class="control-panel panel">
+            <div class="section-heading">
+              <div><p class="eyebrow">YOUR BRIEF</p><h2>描述你的想法</h2></div>
+              <span class="step-tag">01</span>
+            </div>
+            <p class="section-hint">告诉我想做什么，或从一个灵感开始。</p>
+
+            <div class="examples" aria-label="示例任务">
+              <button class="example-chip" type="button" data-example="请做一款安静、舒展的花朵纹样，并保持初始中心区域不变。" data-pattern="flower"><span class="chip-icon">✳</span>中心锁定花朵</button>
+              <button class="example-chip" type="button" data-example="做一款轻盈的云纹，线条连贯，桥宽至少 3 毫米。" data-pattern="cloud"><span class="chip-icon">〰</span>轻盈云纹</button>
+              <button class="example-chip" type="button" data-example="设计一款有层次的山峦纹样，保留中心图案不变。" data-pattern="mountain"><span class="chip-icon">△</span>层叠山峦</button>
+            </div>
+
+            <form id="task-form" class="task-form">
+              <label class="field-label" for="request-input">设计需求</label>
+              <textarea id="request-input" name="request" rows="4" maxlength="1600" placeholder="例如：做一款简洁的云纹，并保持初始中心区域不变…" required></textarea>
+              <div class="field-meta"><span>描述主体、风格或想保留的部分</span><span id="request-count">0 / 1600</span></div>
+
+              <div class="mode-field">
+                <label class="field-label" for="execution-mode">执行模式</label>
+                <select id="execution-mode" name="execution_mode" aria-describedby="mode-guidance">
+                  <option value="rules">本地规则</option>
+                  <option value="openjiuwen" disabled>openJiuwen Agent</option>
+                </select>
+                <p class="mode-guidance" id="mode-guidance">本地规则是设计基线；几何检查结果决定是否通过。</p>
+              </div>
+
+              <div class="field-grid">
+                <div class="field-group">
+                  <label class="field-label" for="pattern-select">纹样类型</label>
+                  <select id="pattern-select" name="pattern">
+                    <option value="">根据描述选择 · 自动匹配</option>
+                    <option value="flower">花朵 · Flower</option>
+                    <option value="cloud">云纹 · Cloud</option>
+                    <option value="mountain">山峦 · Mountain</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="bridge-width">修补桥宽</label>
+                  <div class="input-with-unit"><input id="bridge-width" name="bridge_width" type="number" min="1.2" max="4.2" step="0.2" placeholder="2.6"><span>mm</span></div>
+                </div>
+              </div>
+              <label class="protect-option" for="protect-center">
+                <input id="protect-center" name="protect" type="checkbox">
+                <span class="custom-check" aria-hidden="true"></span>
+                <span class="protect-copy"><strong>保持初始中心区域不变</strong><small>修补不得改变初始纸样的中心区域</small></span>
+                <span class="protect-lock" aria-hidden="true">⌑</span>
+              </label>
+
+              <button class="primary-button" id="submit-task" type="submit">
+                <span>生成并检查</span><span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <p class="form-footnote"><span aria-hidden="true">✳</span> 几何检查通过不等于实物验证通过</p>
+            </form>
+
+            <div class="limitations-box" id="limitations-box" hidden>
+              <span class="limitations-icon" aria-hidden="true">i</span>
+              <div><strong>当前能力边界</strong><ul id="limitations-list"></ul></div>
+            </div>
+          </aside>
+
+          <section class="result-panel panel" aria-labelledby="result-title">
+            <div class="result-header">
+              <div class="section-heading">
+                <div><p class="eyebrow">DESIGN OUTPUT</p><h2 id="result-title">设计结果</h2></div>
+                <span class="step-tag">02</span>
+              </div>
+              <div class="result-actions" id="export-actions" hidden>
+                <button class="icon-button" id="download-svg" type="button" title="下载 SVG" aria-label="下载 SVG">↓ <span>SVG</span></button>
+                <button class="icon-button" id="download-json" type="button" title="下载 JSON" aria-label="下载 JSON">↓ <span>JSON</span></button>
+                <button class="icon-button" id="open-print" type="button" title="打开可打印纸样" aria-label="打开可打印纸样">↗ <span>打印</span></button>
+              </div>
+            </div>
+            <div class="export-error" id="export-error" role="alert" hidden></div>
+
+            <div class="empty-state" id="empty-state">
+              <div class="empty-illustration" aria-hidden="true">
+                <div class="paper-sheet"><span class="fold fold-one"></span><span class="fold fold-two"></span><span class="fold fold-three"></span><span class="paper-motif">✿</span></div>
+                <span class="spark spark-a">✳</span><span class="spark spark-b">✦</span>
+              </div>
+              <h3>一张好纸样，从这里开始</h3>
+              <p>提交需求后，平面预览与实际几何工具轨迹会显示在这里。</p>
+              <span class="empty-caption">YOUR DESIGN WILL APPEAR HERE</span>
+            </div>
+
+            <div id="loading-state" class="loading-state" hidden aria-live="polite">
+              <div class="loading-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+              <strong id="loading-title">正在整理你的设计需求</strong>
+              <p>几何工具正在执行任务，请稍候…</p>
+            </div>
+
+            <div id="error-state" class="error-state" role="alert" hidden>
+              <span class="error-mark" aria-hidden="true">!</span>
+              <div><strong>暂时无法完成请求</strong><p id="error-message">请稍后重试。</p></div>
+            </div>
+
+            <div id="task-result" class="task-result" hidden>
+              <div class="task-status-row">
+                <div class="status-badge" id="status-badge"><span class="badge-dot"></span><span id="status-text">检查中</span></div>
+                <span class="version-label" id="version-label"></span>
+              </div>
+              <p class="task-message" id="task-message"></p>
+              <div class="agent-info" id="agent-info" hidden>
+                <strong>Agent运行信息</strong>
+                <div class="agent-facts">
+                  <span id="agent-framework"></span>
+                  <span id="agent-model"></span>
+                  <span id="agent-verification"></span>
+                </div>
+              </div>
+
+              <div class="preview-card">
+                <div class="preview-toolbar"><span><i class="toolbar-dot"></i> 平面纸样预览</span><span>90 × 140 mm</span></div>
+                <div class="preview-stage" id="preview-stage">
+                  <div class="preview-placeholder" id="preview-placeholder"><span>⌁</span><p>当前任务没有可预览的纸样</p></div>
+                  <img id="preview-image" alt="纸艺外壳平面展开图预览" hidden>
+                </div>
+                <div class="preview-caption"><span>单面纸样 · 中心区域锁定状态会显示在检查结果中</span><span class="caption-scale">A4 × 2</span></div>
+              </div>
+
+              <div class="metrics-grid" aria-label="几何检查摘要">
+                <div class="metric-card"><span>悬空纸块</span><strong id="island-count">—</strong><small>未连接外框</small></div>
+                <div class="metric-card"><span>桥接结构</span><strong id="bridge-count">—</strong><small>工具分析数量</small></div>
+                <div class="metric-card"><span>几何提醒</span><strong id="warning-count">—</strong><small>待关注项目</small></div>
+                <div class="metric-card"><span>中心保护</span><strong id="protection-state">—</strong><small>修补前后对比</small></div>
+              </div>
+
+              <section class="warnings-section" id="warnings-section" hidden aria-labelledby="warnings-title">
+                <div class="subsection-title"><h3 id="warnings-title">检查提醒</h3><span id="warnings-total"></span></div>
+                <ul class="warning-list" id="warning-list"></ul>
+              </section>
+
+              <section class="trace-section" aria-labelledby="trace-title">
+                <div class="subsection-title"><h3 id="trace-title">实际工具轨迹</h3><span class="trace-note">来自本次任务执行</span></div>
+                <ol class="trace-list" id="trace-list"></ol>
+                <p class="trace-empty" id="trace-empty" hidden>服务端尚未返回工具轨迹。</p>
+              </section>
+
+              <section class="choices-section" id="choices-section" hidden aria-labelledby="choices-title">
+                <div class="subsection-title"><h3 id="choices-title">需要你确认</h3><span>选择后再继续</span></div>
+                <div id="choices-list" class="choices-list"></div>
+              </section>
+
+              <section class="revise-section" id="revise-section" hidden aria-labelledby="revise-title">
+                <div class="subsection-title"><h3 id="revise-title">调整后再修补</h3><span>基于当前任务修改</span></div>
+                <label class="field-label" for="revise-request">补充说明 <span class="optional-label">选填</span></label>
+                <textarea id="revise-request" rows="2" maxlength="1000" placeholder="例如：把纹样再简洁一些"></textarea>
+                <div class="field-grid revise-grid">
+                  <div class="field-group"><label class="field-label" for="revise-pattern">纹样类型</label><select id="revise-pattern"><option value="">根据描述选择 · 自动匹配</option><option value="flower">花朵 · Flower</option><option value="cloud">云纹 · Cloud</option><option value="mountain">山峦 · Mountain</option></select></div>
+                  <div class="field-group"><label class="field-label" for="revise-bridge">修补桥宽</label><div class="input-with-unit"><input id="revise-bridge" type="number" min="1.2" max="4.2" step="0.2"><span>mm</span></div></div>
+                </div>
+                <button class="secondary-button" id="revise-task" type="button">应用修改并修补 <span aria-hidden="true">↗</span></button>
+              </section>
+
+              <p class="reality-note"><span aria-hidden="true">✳</span><span><strong>几何检查决定是否通过，模型最终回复不能自行判为通过。</strong> 通过检查也不等于实物验证；纸张、刀具、打印缩放和折叠效果仍需实际试作确认。</span></p>
+              <div class="task-meta"><span id="task-id"></span><span id="task-created"></span></div>
+            </div>
+          </section>
+        </section>
+      </main>
+
+      <footer class="footer"><span>纹造智作 <span class="footer-dot">·</span> PAPER OBJECT STUDIO</span><span>两张纸，四面成形。</span></footer>
+    </div>
+    <div id="live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "source_relative_to_project": "../wenzao-workshop/src/geometry.js",
+  "snapshot": "geometry/core.js",
+  "sha256": "75e0f824d86c7cff26b74ee464d8d264a84aea75797b145250f6e7c6a685d568",
+  "source_sha256": "75e0f824d86c7cff26b74ee464d8d264a84aea75797b145250f6e7c6a685d568",
+  "source_unchanged": true,
+  "copied_on": "2026-10-28",
+  "note": "User-provided local project code; existing algorithm reused with attribution."
+}

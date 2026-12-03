@@ -1,0 +1,9 @@
+纹造智作 / Wenzao Agent
+Prepared by 猫猫队 with disclosed Codex and Luna assistance.
+
+geometry/core.js is a snapshot of the user-supplied existing Wenzao Workshop
+geometry module. Its provenance and checksum are recorded separately.
+This reuse is not claimed as a newly invented paper-model algorithm.
+
+Third-party dependencies retain their upstream notices and licenses.
+See THIRD_PARTY.md and the dependency lock files.

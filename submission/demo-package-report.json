@@ -1,0 +1,11 @@
+{
+  "stage": "demo",
+  "file": "【openJiuwen创新大赛DEMO作品】猫猫队.zip",
+  "bytes": 4862773,
+  "sha256": "78450d71ba78ca5fc467d05c3e22d9ec816f409b53e591505a2952d23013a84e",
+  "members": 83,
+  "secret_scan": "passed",
+  "private_directories_excluded": true,
+  "rehearsed_runtime_sources_unchanged": true,
+  "uploaded": false
+}

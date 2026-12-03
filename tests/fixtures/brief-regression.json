@@ -1,0 +1,175 @@
+[
+  {
+    "id": "R01",
+    "request": "团花纸艺外壳",
+    "expected": "passed",
+    "pattern": "flower"
+  },
+  {
+    "id": "R02",
+    "request": "流云纹样",
+    "expected": "passed",
+    "pattern": "cloud"
+  },
+  {
+    "id": "R03",
+    "request": "山月纹样",
+    "expected": "passed",
+    "pattern": "mountain"
+  },
+  {
+    "id": "R04",
+    "request": "不要花朵，要云纹",
+    "expected": "passed",
+    "pattern": "cloud"
+  },
+  {
+    "id": "R05",
+    "request": "花朵改成云纹",
+    "expected": "passed",
+    "pattern": "cloud"
+  },
+  {
+    "id": "R06",
+    "request": "不要云纹，要山月",
+    "expected": "passed",
+    "pattern": "mountain"
+  },
+  {
+    "id": "R07",
+    "request": "团花，桥宽3.2毫米",
+    "expected": "passed",
+    "bridge_width": 3.2
+  },
+  {
+    "id": "R08",
+    "request": "团花，桥宽1.2毫米",
+    "expected": "unresolved",
+    "bridge_width": 1.2
+  },
+  {
+    "id": "R09",
+    "request": "团花，保护中心",
+    "expected": "needs_confirmation"
+  },
+  {
+    "id": "R10",
+    "request": "流云，缩放108%，细节6，旋转0度，保护中心",
+    "expected": "passed",
+    "pattern": "cloud"
+  },
+  {
+    "id": "R11",
+    "request": "山月，缩放70%，保护中心",
+    "expected": "needs_confirmation",
+    "pattern": "mountain",
+    "expectation_note": "初次运行原期望为passed；人工核对受保护几何后确认现有候选仍未连通，正确行为是保持约束并请求确认。原始29/30记录保留在evidence/rule-regression-initial.json。"
+  },
+  {
+    "id": "R12",
+    "request": "团花和云纹",
+    "expected": "needs_confirmation"
+  },
+  {
+    "id": "R13",
+    "request": "桥宽2毫米，同时桥宽3毫米",
+    "expected": "needs_confirmation"
+  },
+  {
+    "id": "R14",
+    "request": "做一个鲸鱼模型",
+    "expected": "needs_confirmation"
+  },
+  {
+    "id": "R15",
+    "request": "只用一张A4做团花",
+    "expected": "needs_confirmation"
+  },
+  {
+    "id": "R16",
+    "request": "团花高度200毫米",
+    "expected": "needs_confirmation"
+  },
+  {
+    "id": "R17",
+    "request": "中心留出20毫米空白",
+    "expected": "needs_confirmation"
+  },
+  {
+    "id": "R18",
+    "request": "团花旋转-15度",
+    "expected": "passed"
+  },
+  {
+    "id": "R19",
+    "request": "流云，缩放70%",
+    "expected": "passed"
+  },
+  {
+    "id": "R20",
+    "request": "山月，细节6",
+    "expected": "passed"
+  },
+  {
+    "id": "R21",
+    "request": "团花简单一些",
+    "expected": "passed"
+  },
+  {
+    "id": "R22",
+    "request": "不要花朵",
+    "expected": "passed",
+    "pattern": "cloud"
+  },
+  {
+    "id": "R23",
+    "request": "团花和云纹",
+    "overrides": {
+      "pattern": "cloud"
+    },
+    "expected": "passed",
+    "pattern": "cloud"
+  },
+  {
+    "id": "R24",
+    "request": "团花，桥宽4.2毫米",
+    "expected": "passed",
+    "bridge_width": 4.2
+  },
+  {
+    "id": "R25",
+    "request": "团花，桥宽5毫米",
+    "expected": "http_422"
+  },
+  {
+    "id": "R26",
+    "request": "团花，缩放200%",
+    "expected": "http_422"
+  },
+  {
+    "id": "R27",
+    "request": "团花，旋转90度",
+    "expected": "http_422"
+  },
+  {
+    "id": "R28",
+    "request": "  ",
+    "expected": "http_422"
+  },
+  {
+    "id": "R29",
+    "request": "团花",
+    "overrides": {
+      "pattern": "unsupported"
+    },
+    "expected": "http_422"
+  },
+  {
+    "id": "R30",
+    "request": "团花",
+    "overrides": {
+      "protect": "false"
+    },
+    "expected": "http_422"
+  }
+]

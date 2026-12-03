@@ -1,0 +1,83 @@
+{
+  "kind": "extracted_package_rehearsal",
+  "stage": "demo",
+  "result": "passed",
+  "archive_sha256": "92954f56ee52e1ae4a66830b9d1fdba6ab381c4cb39eaf1a9b691544af1cbe89",
+  "fresh_node_install": true,
+  "python_dependencies": "current existing environment",
+  "private_model_config": "absent",
+  "live_model_calls": 0,
+  "checks": [
+    "manifest hashes",
+    "ZIP CRC",
+    "home and static assets",
+    "rule generation",
+    "protected conflict",
+    "explicit unlock to version 2",
+    "two-page print with current conditions",
+    "SVG export"
+  ],
+  "runtime_sources": [
+    {
+      "path": "wenzao/__init__.py",
+      "sha256": "4603ffd0e68f59dd608eeb50b902dc348827cfa94ebbe42d95a693091a12fc63"
+    },
+    {
+      "path": "wenzao/__main__.py",
+      "sha256": "f4aa252303bd79709bd1e7b1ee5810319b1f09985b56149439b9d13b7b32aede"
+    },
+    {
+      "path": "wenzao/agent_tools.py",
+      "sha256": "ba72a2da1a78e533c9f865d096056dccb16afda787142bb24dada4ee661dff68"
+    },
+    {
+      "path": "wenzao/engine.py",
+      "sha256": "ab11d4d7023852db5016ac96c903c9d6ad02a6ba1101669b1b9b7c6f5f7b69b7"
+    },
+    {
+      "path": "wenzao/geometry.py",
+      "sha256": "3105da876fc4465df09453011a6d12e4b2a529c36c4edc5efa781aa0b7ec4ecf"
+    },
+    {
+      "path": "wenzao/jiuwen.py",
+      "sha256": "d77c62b063f04848d1dcc260e7eaf73b8110534a92b661bb9eecb7a04245b7bd"
+    },
+    {
+      "path": "wenzao/server.py",
+      "sha256": "22b0584ebc0c809ea6da1ca89a80819aa4b2f15f3d5eadc7cfcc6d872c729f46"
+    },
+    {
+      "path": "wenzao/settings.py",
+      "sha256": "b614b39e876b7961ca5cd10b54dae9ca86d163c59aa3c21a1de139e962a67797"
+    },
+    {
+      "path": "wenzao/store.py",
+      "sha256": "9c05988d0fed01c026d073a9c7916535de3b2f6b0a639f1870aaef5ac9023e0f"
+    },
+    {
+      "path": "geometry/PROVENANCE.json",
+      "sha256": "b3aaf465d8fe140977b3cd975f4cd650bc10329cbf0bfa793b574937924faacd"
+    },
+    {
+      "path": "geometry/core.js",
+      "sha256": "75e0f824d86c7cff26b74ee464d8d264a84aea75797b145250f6e7c6a685d568"
+    },
+    {
+      "path": "geometry/worker.mjs",
+      "sha256": "29d92908738b512bdb21791449f00c0da1b72683c57d4362ea176ed39c5c896a"
+    },
+    {
+      "path": "web/app.js",
+      "sha256": "a7bfe81fd3d95935bdd266aad94a80a9a215d5b183bff56b6caeeabbdf780a61"
+    },
+    {
+      "path": "web/index.html",
+      "sha256": "3f6d90a34d7ee4f29850ace2e92b27dcc14ebecdbf1e51444e02e495495069ff"
+    },
+    {
+      "path": "web/styles.css",
+      "sha256": "43a256a5904c044a3604e9aa26d7fa002ce89b1690d0c6b71cbc740281c13bb1"
+    }
+  ],
+  "notice": "A rule-mode rehearsal of extracted application sources. Not a fresh Python install, live-model quality evaluation, physical test, or cross-platform test."
+}

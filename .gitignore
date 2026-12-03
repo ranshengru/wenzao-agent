@@ -1,0 +1,12 @@
+.venv/
+.data/
+.env
+node_modules/
+__pycache__/
+.pytest_cache/
+*.pyc
+logs/
+*.log
+.DS_Store
+submission/.build/
+*.zip

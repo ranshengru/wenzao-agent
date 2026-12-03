@@ -1,0 +1,110 @@
+{
+  "duration_seconds": 153.0,
+  "frame_count": 3672,
+  "fps": 24,
+  "scene_count": 9,
+  "audio_sources": [
+    {
+      "scene_number": 1,
+      "source": "local_tts",
+      "duration_seconds": 12.29,
+      "scene_seconds": 16.0
+    },
+    {
+      "scene_number": 2,
+      "source": "local_tts",
+      "duration_seconds": 10.81,
+      "scene_seconds": 16.0
+    },
+    {
+      "scene_number": 3,
+      "source": "local_tts",
+      "duration_seconds": 11.12,
+      "scene_seconds": 16.0
+    },
+    {
+      "scene_number": 4,
+      "source": "local_tts",
+      "duration_seconds": 11.12,
+      "scene_seconds": 20.0
+    },
+    {
+      "scene_number": 5,
+      "source": "local_tts",
+      "duration_seconds": 11.15,
+      "scene_seconds": 14.0
+    },
+    {
+      "scene_number": 6,
+      "source": "local_tts",
+      "duration_seconds": 10.11,
+      "scene_seconds": 18.0
+    },
+    {
+      "scene_number": 7,
+      "source": "local_tts",
+      "duration_seconds": 11.58,
+      "scene_seconds": 18.0
+    },
+    {
+      "scene_number": 8,
+      "source": "local_tts",
+      "duration_seconds": 11.29,
+      "scene_seconds": 20.0
+    },
+    {
+      "scene_number": 9,
+      "source": "local_tts",
+      "duration_seconds": 10.89,
+      "scene_seconds": 15.0
+    }
+  ],
+  "local_tts_used": true,
+  "screenshots": [
+    {
+      "scene_number": 1,
+      "sha256": "857c68c4b813d8a9b43cef86baa4a29b6ca30ff3062ca2ee1e69d7fb01c55394"
+    },
+    {
+      "scene_number": 2,
+      "sha256": "857c68c4b813d8a9b43cef86baa4a29b6ca30ff3062ca2ee1e69d7fb01c55394"
+    },
+    {
+      "scene_number": 3,
+      "sha256": "c3138fdc25437e23f936e837677a8bed8c665d955bf05ddc6ad9636994673947"
+    },
+    {
+      "scene_number": 4,
+      "sha256": "fe58cc53bde3785a3fbbe0c167015a2027cc9f7cbbc1b5182f84cc8268b1c2d4"
+    },
+    {
+      "scene_number": 5,
+      "sha256": "b64df2360ecc5f59e3b0e196edd0fcdf42cc58d3e65d1575cbfaea9cf2908d6b"
+    },
+    {
+      "scene_number": 6,
+      "sha256": "ac4373848967f3be8242aad93b1dc1b9fc4df2922feb1e663446770202cd7673"
+    },
+    {
+      "scene_number": 7,
+      "sha256": "e7390a07066374d7481804295a07e5b5c8c1f58398dbf7ec11c8288f1e183f85"
+    },
+    {
+      "scene_number": 8,
+      "sha256": "60f3ea5064a9391dcfbc786cbac02b96643adeef8b72cd9f1202d16f9a9e17c2"
+    }
+  ],
+  "sha256": {
+    "video": "52faefe14d072f02ff73f0e4132a87600eac79a609ace0d8aed19fd6872b54f8",
+    "subtitles": "d11b2b9f5f0d9ef2e7c009f4df51dfc01753d9427dcc426337931cf209a44790"
+  },
+  "actual_duration_seconds": 153.02,
+  "decode_check": "passed",
+  "width": 1920,
+  "height": 1080,
+  "notice": "实际运行截图整理 · 等待过程省略 · 非连续录屏",
+  "observed_video_stream": "H.264, 1920x1080, 24fps",
+  "observed_audio_stream": "AAC, 48000Hz",
+  "mean_audio_db": -20.1,
+  "visual_qa": "Nine scene frames extracted from encoded MP4 and visually inspected; captions and screenshot placement verified."
+}

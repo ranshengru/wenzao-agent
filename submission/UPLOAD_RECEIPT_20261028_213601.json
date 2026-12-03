@@ -1,0 +1,22 @@
+{
+  "competition": "openJiuwen智能体创新大赛",
+  "competition_id": "1300000328",
+  "project": "纹造智作",
+  "team": "猫猫队",
+  "stage": "初赛作品提交",
+  "uploaded": true,
+  "filename": "openJiuwen创新大赛创意作品-猫猫队.zip",
+  "bytes": 1050718,
+  "sha256": "7839004e3d0daeb4aac622e3c2e900e86f8eae6502fa8753f55adc293b9f481f",
+  "official_submission_time": "2026-10-28 21:36:01",
+  "official_status": "评分中",
+  "official_feedback": "无",
+  "stage_uploads_used": 1,
+  "stage_uploads_limit": 5,
+  "official_page": "https://developer.huaweicloud.com/competition/information/1300000328/submission",
+  "verified_at_utc": "2026-10-28T13:40:18.031310+00:00",
+  "verification": "Official submission table contains the uploaded filename, phase, time and scoring state; team counter is 1/5. Screenshot and accessibility excerpt saved privately.",
+  "authorization": "User explicitly accepted both official declarations and authorized upload.",
+  "filename_adjustment": "Original Chinese brackets rejected by website; removed brackets and added an ASCII hyphen. Archive contents and SHA-256 unchanged.",
+  "scope": "Creative-stage submission only. Admission to DEMO stage, final review, award and any required open-source publication are not complete."
+}

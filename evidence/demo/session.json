@@ -1,0 +1,91 @@
+{
+  "kind": "browser_demo_screenshot_session",
+  "date": "2026-10-28",
+  "notice": "Actual application screenshots edited into a narrated walkthrough; waiting periods omitted; not a continuous screen recording. Local system speech is used, not a real human voice.",
+  "tasks": [
+    {
+      "case": "cloud",
+      "task_id": "58e5a68ad1f241e9abf5c9f8d10d4f8e",
+      "version": 1,
+      "status": "passed",
+      "mode": "openjiuwen",
+      "model": "mimo-v2.6-flash",
+      "verified_live_model": true,
+      "analysis": {
+        "island_count": 0,
+        "warning_count": 0,
+        "warnings": [],
+        "bridge_count": 3,
+        "protected_unchanged": false,
+        "geometry_clear": true,
+        "added_area_mm2": 37.44003156795452,
+        "cut_ratio": 0.07006223035072956
+      },
+      "sha256": "06badd4c01263ac67b7e13eab1cf2fe8799914114a1a7f58075e964e6f6e7086",
+      "export_file": "cloud-project.json"
+    },
+    {
+      "case": "confirmed-flower",
+      "task_id": "05258d126b6746529cc6720942b51dbd",
+      "version": 2,
+      "status": "passed",
+      "mode": "openjiuwen",
+      "model": "mimo-v2.6-flash",
+      "verified_live_model": true,
+      "analysis": {
+        "island_count": 0,
+        "warning_count": 0,
+        "warnings": [],
+        "bridge_count": 1,
+        "protected_unchanged": false,
+        "geometry_clear": true,
+        "added_area_mm2": 21.28616463190383,
+        "cut_ratio": 0.10094787089678892
+      },
+      "sha256": "ef07561b3039ab9df0f159faa37d72a6af35331d6715e3074f2687f8c1b7ec76",
+      "export_file": "confirmed-flower-project.json"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "cloud-home.jpg",
+      "sha256": "857c68c4b813d8a9b43cef86baa4a29b6ca30ff3062ca2ee1e69d7fb01c55394"
+    },
+    {
+      "file": "cloud-tools.jpg",
+      "sha256": "c3138fdc25437e23f936e837677a8bed8c665d955bf05ddc6ad9636994673947"
+    },
+    {
+      "file": "print-a4.jpg",
+      "sha256": "42dda0e81c0e30908e326b84d23347e8ed3d51e96d7fa2f55855b7f995775708"
+    },
+    {
+      "file": "print-panels.jpg",
+      "sha256": "e7390a07066374d7481804295a07e5b5c8c1f58398dbf7ec11c8288f1e183f85"
+    },
+    {
+      "file": "protected-confirm.jpg",
+      "sha256": "b64df2360ecc5f59e3b0e196edd0fcdf42cc58d3e65d1575cbfaea9cf2908d6b"
+    },
+    {
+      "file": "protected-input.jpg",
+      "sha256": "64b1c1caa9a85a0e8897d2267bc8fb6c07331b2a685d3aea870be06ff5ab80b1"
+    },
+    {
+      "file": "protected-result.jpg",
+      "sha256": "fe58cc53bde3785a3fbbe0c167015a2027cc9f7cbbc1b5182f84cc8268b1c2d4"
+    },
+    {
+      "file": "protected-warning.jpg",
+      "sha256": "bda43cfeacd4f16323c9437e5e562e3215da0ce5675006bf405f6c660b6ddf76"
+    },
+    {
+      "file": "unlocked-home.jpg",
+      "sha256": "bd49eb5f7defa11df0716bb88cf30e1c18c6f32799bb89d0acf89845310c74f3"
+    },
+    {
+      "file": "unlocked-tools.jpg",
+      "sha256": "ac4373848967f3be8242aad93b1dc1b9fc4df2922feb1e663446770202cd7673"
+    }
+  ]
+}

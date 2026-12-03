@@ -1,0 +1,310 @@
+{
+  "kind": "development_regression_not_held_out",
+  "execution_mode": "rules",
+  "created_at": "2026-10-28T10:14:09.385854+00:00",
+  "cases": 30,
+  "matched": 29,
+  "rows": [
+    {
+      "id": "R01",
+      "request": "团花纸艺外壳",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.312,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R02",
+      "request": "流云纹样",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0485,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R03",
+      "request": "山月纹样",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0203,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R04",
+      "request": "不要花朵，要云纹",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0496,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R05",
+      "request": "花朵改成云纹",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0402,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R06",
+      "request": "不要云纹，要山月",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0157,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R07",
+      "request": "团花，桥宽3.2毫米",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0339,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R08",
+      "request": "团花，桥宽1.2毫米",
+      "expected": "unresolved",
+      "actual": "unresolved",
+      "matched": true,
+      "duration_s": 0.0339,
+      "warning_count": 1,
+      "trace_steps": 5
+    },
+    {
+      "id": "R09",
+      "request": "团花，保护中心",
+      "expected": "needs_confirmation",
+      "actual": "needs_confirmation",
+      "matched": true,
+      "duration_s": 0.2651,
+      "warning_count": 2,
+      "trace_steps": 5
+    },
+    {
+      "id": "R10",
+      "request": "流云，缩放108%，细节6，旋转0度，保护中心",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.036,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R11",
+      "request": "山月，缩放70%，保护中心",
+      "expected": "passed",
+      "actual": "needs_confirmation",
+      "matched": false,
+      "duration_s": 0.1464,
+      "warning_count": 2,
+      "trace_steps": 5
+    },
+    {
+      "id": "R12",
+      "request": "团花和云纹",
+      "expected": "needs_confirmation",
+      "actual": "needs_confirmation",
+      "matched": true,
+      "duration_s": 0.0154,
+      "warning_count": 1,
+      "trace_steps": 3
+    },
+    {
+      "id": "R13",
+      "request": "桥宽2毫米，同时桥宽3毫米",
+      "expected": "needs_confirmation",
+      "actual": "needs_confirmation",
+      "matched": true,
+      "duration_s": 0.0157,
+      "warning_count": 1,
+      "trace_steps": 3
+    },
+    {
+      "id": "R14",
+      "request": "做一个鲸鱼模型",
+      "expected": "needs_confirmation",
+      "actual": "needs_confirmation",
+      "matched": true,
+      "duration_s": 0.0148,
+      "warning_count": 1,
+      "trace_steps": 3
+    },
+    {
+      "id": "R15",
+      "request": "只用一张A4做团花",
+      "expected": "needs_confirmation",
+      "actual": "needs_confirmation",
+      "matched": true,
+      "duration_s": 0.0148,
+      "warning_count": 1,
+      "trace_steps": 3
+    },
+    {
+      "id": "R16",
+      "request": "团花高度200毫米",
+      "expected": "needs_confirmation",
+      "actual": "needs_confirmation",
+      "matched": true,
+      "duration_s": 0.0145,
+      "warning_count": 1,
+      "trace_steps": 3
+    },
+    {
+      "id": "R17",
+      "request": "中心留出20毫米空白",
+      "expected": "needs_confirmation",
+      "actual": "needs_confirmation",
+      "matched": true,
+      "duration_s": 0.0156,
+      "warning_count": 1,
+      "trace_steps": 3
+    },
+    {
+      "id": "R18",
+      "request": "团花旋转-15度",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0334,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R19",
+      "request": "流云，缩放70%",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0475,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R20",
+      "request": "山月，细节6",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0167,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R21",
+      "request": "团花简单一些",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0303,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R22",
+      "request": "不要花朵",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0393,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R23",
+      "request": "团花和云纹",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0387,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R24",
+      "request": "团花，桥宽4.2毫米",
+      "expected": "passed",
+      "actual": "passed",
+      "matched": true,
+      "duration_s": 0.0339,
+      "warning_count": 0,
+      "trace_steps": 5
+    },
+    {
+      "id": "R25",
+      "request": "团花，桥宽5毫米",
+      "expected": "http_422",
+      "actual": "http_422",
+      "matched": true,
+      "duration_s": 0.0016,
+      "warning_count": null,
+      "trace_steps": 0
+    },
+    {
+      "id": "R26",
+      "request": "团花，缩放200%",
+      "expected": "http_422",
+      "actual": "http_422",
+      "matched": true,
+      "duration_s": 0.0013,
+      "warning_count": null,
+      "trace_steps": 0
+    },
+    {
+      "id": "R27",
+      "request": "团花，旋转90度",
+      "expected": "http_422",
+      "actual": "http_422",
+      "matched": true,
+      "duration_s": 0.0014,
+      "warning_count": null,
+      "trace_steps": 0
+    },
+    {
+      "id": "R28",
+      "request": "  ",
+      "expected": "http_422",
+      "actual": "http_422",
+      "matched": true,
+      "duration_s": 0.0013,
+      "warning_count": null,
+      "trace_steps": 0
+    },
+    {
+      "id": "R29",
+      "request": "团花",
+      "expected": "http_422",
+      "actual": "http_422",
+      "matched": true,
+      "duration_s": 0.001,
+      "warning_count": null,
+      "trace_steps": 0
+    },
+    {
+      "id": "R30",
+      "request": "团花",
+      "expected": "http_422",
+      "actual": "http_422",
+      "matched": true,
+      "duration_s": 0.0011,
+      "warning_count": null,
+      "trace_steps": 0
+    }
+  ],
+  "notice": "These authored regression cases verify specific software behavior; they do not measure general language understanding, live-model quality, user benefit or fabrication success."
+}

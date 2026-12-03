@@ -1,0 +1,30 @@
+{
+  "competition": "openJiuwen智能体创新大赛",
+  "competition_id": "1300000328",
+  "project": "纹造智作",
+  "team": "猫猫队",
+  "stage": "初赛作品提交",
+  "uploaded": true,
+  "filename": "openJiuwen创新大赛创意作品_猫猫队.zip",
+  "bytes": 1050718,
+  "sha256": "7839004e3d0daeb4aac622e3c2e900e86f8eae6502fa8753f55adc293b9f481f",
+  "official_submission_time": "2026-11-03 10:46:41",
+  "official_status": "评分中",
+  "official_feedback": "无",
+  "stage_uploads_used": 2,
+  "stage_uploads_limit": 5,
+  "official_page": "https://developer.huaweicloud.com/competition/information/1300000328/submission",
+  "verified_at_utc": "2026-11-03T02:53:58.164779+00:00",
+  "verification": "Official submission table shows the corrected underscore filename as the newest record at 2026-11-03 10:46:41; counter 2/5. The entire ZIP has 79 members, including a valid nonempty 10-slide creative PPT, complete project sources and technical documents.",
+  "authorization": "User explicitly confirmed this resubmission and the same official declarations.",
+  "filename_adjustment": "Changed hyphen to underscore as required by the user-forwarded latest preliminary notice. Entire archive contents and SHA-256 unchanged.",
+  "scope": "Creative-stage submission only. Admission to DEMO stage, final review, award and any required open-source publication are not complete.",
+  "previous_submissions": [
+    {
+      "filename": "openJiuwen创新大赛创意作品-猫猫队.zip",
+      "official_submission_time": "2026-10-28 21:36:01",
+      "sha256": "7839004e3d0daeb4aac622e3c2e900e86f8eae6502fa8753f55adc293b9f481f"
+    }
+  ],
+  "latest_version_rule": "According to the user-forwarded notice, the latest submission is used for review and prior versions become invalid."
+}
