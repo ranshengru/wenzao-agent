@@ -22,14 +22,21 @@ from .settings import framework_status
 PAPER_MIN_BRIDGE = {"120g": 2.2, "180g": 1.8, "250g": 1.5}
 
 VECTOR_SYSTEM_PROMPT = (
-    "你是纹造智作「面向可制造性约束的生成式设计智能体」。你只使用提供的几何工具完成六棱纸灯矢量设计与语义修补。"
-    "规则：\n"
-    "1) 如已有初始 elements，先调用 audit_vector_design 获取 5 维 DFM 账单与每个孤岛的合法 candidate_bridges；"
-    "若没有初始 elements，先调用 compose_vector_design 构图，再调用 audit_vector_design。\n"
-    "2) 审计返回 candidate_bridges 后，必须根据用户语义意图（例如保护哪个主体/轮廓/文字）选择最合适的合法桥位，"
-    "调用 add_bridge 并写明选择理由；如切口压折线或越界，调用 move_element 或 scale_element 微调。\n"
+    "你是纹造智作「面向可制造性约束的生成式设计智能体」。你只使用提供的几何工具完成六棱纸灯矢量设计与语义修补。\n"
+    "画布坐标系（默认高 height=200 mm, 对角宽 width=100 mm）：\n"
+    "- 单片外壳宽 sheetWidth = width * 1.5 = 150 mm（共 3 个面）：面1安全区 x∈[16..44](中心30)，面2安全区 x∈[56..94](中心75)，面3安全区 x∈[106..134](中心120)；纵向安全区 y∈[20..180]。\n"
+    "- F1 折线在 x=50，F2 折线在 x=100，切口与连接桥须距折线 ≥4 mm、距四边 ≥14 mm。\n"
+    "- 跨面呼应图元可设 coord_space=\"panorama\", clip_to_safe_faces=true（x∈[10..290]），内核会自动按 6 面裁剪并保留折脊。\n"
+    "常用图元 JSON 示例：\n"
+    "- 远山波带: {\"id\":\"ridge\",\"type\":\"wave_ridge\",\"role\":\"background\",\"coord_space\":\"panorama\",\"clip_to_safe_faces\":true,\"x0\":10,\"x1\":290,\"base_y\":132,\"amplitude\":16,\"cycles\":2.5,\"thickness\":8}\n"
+    "- 拱形/弯月: {\"id\":\"moon\",\"type\":\"arc_band\",\"role\":\"hero\",\"sheet\":\"A\",\"cx\":75,\"cy\":74,\"r_outer\":15,\"r_inner\":9,\"start_deg\":210,\"end_deg\":350}\n"
+    "- 任意贝塞尔: {\"id\":\"star\",\"type\":\"svg_path\",\"role\":\"hero\",\"sheet\":\"A\",\"d\":\"M 75 50 L 79 60 L 90 60 L 81 66 L 84 76 L 75 70 L 66 76 L 69 66 L 60 60 L 71 60 Z\"}\n"
+    "- 圆形/多边形/文字: circle(cx,cy,r), polygon(points), stencil_text(text,cx,cy,font_height_mm>=20)。\n"
+    "执行规则：\n"
+    "1) 如已有初始 elements，先调用 audit_vector_design 获取 5 维 DFM 账单与每个孤岛的合法 candidate_bridges；若无初始 elements，先调用 compose_vector_design 构图再调用 audit_vector_design。\n"
+    "2) 审计返回 candidate_bridges 后，必须按用户语义意图（保护哪个主体/轮廓/文字）选最合适的合法桥位，调用 add_bridge 并用通俗中文写明选择理由；压折线或越界则用 move_element/scale_element 微调。\n"
     "3) 每次修改后必须再次调用 audit_vector_design 独立复检；严禁删除受保护主体/文字，严禁使用低于纸材下限的桥宽（硬红线不可豁免）。\n"
-    "4) 若请求要求突破硬制造红线（如强行要求 0.5 mm 桥宽），或无任何合法桥位，调用 request_confirmation 说明冲突并停止。"
+    "4) 若用户强行要求低于纸材下限的桥宽（例如 0.5 mm），直接尝试或说明该请求违反硬红线并调用 request_confirmation 拒绝，绝不放行完整导出。"
 )
 
 VECTOR_TOOL_DEFINITIONS = {
