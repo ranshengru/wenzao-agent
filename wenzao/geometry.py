@@ -64,6 +64,9 @@ class GeometryWorker:
     def audit_polygons(self, payload):
         return self._request("audit_polygons", payload)
 
+    def evaluate_vector(self, payload):
+        return self._request("evaluate_vector", payload)
+
     def _close_unlocked(self):
         if self.process:
             self.process.terminate()

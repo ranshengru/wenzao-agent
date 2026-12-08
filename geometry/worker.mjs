@@ -3,8 +3,9 @@ import {createHash} from 'node:crypto';
 import clipping from 'polygon-clipping';
 import {generateDesign,repairDesign,analyzeDesign,panelSVG,cuttingSVG,pathData,area,PROTECTED} from './core.js';
 import {evaluateHexagon,audit2DCutoutDFM} from './hexagon_lamp.js';
+import {evaluateVectorDesign} from './vector_dsl.js';
 
-export {evaluateHexagon,audit2DCutoutDFM};
+export {evaluateHexagon,audit2DCutoutDFM,evaluateVectorDesign};
 
 export function evaluate(payload) {
   const base=generateDesign(payload.params);
@@ -37,6 +38,8 @@ if(process.argv[1] && import.meta.url===new URL(`file://${process.argv[1]}`).hre
         process.stdout.write(JSON.stringify({ok:true,result:evaluateHexagon(request.payload)})+'\n');
       }else if(request.op==='audit_polygons'){
         process.stdout.write(JSON.stringify({ok:true,result:audit2DCutoutDFM(request.payload)})+'\n');
+      }else if(request.op==='evaluate_vector'){
+        process.stdout.write(JSON.stringify({ok:true,result:evaluateVectorDesign(request.payload)})+'\n');
       }else{
         throw new Error('未知几何工具');
       }
