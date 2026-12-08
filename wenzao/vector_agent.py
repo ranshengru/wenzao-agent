@@ -1,0 +1,565 @@
+"""Semantic Vector Design Agent (openJiuwen v0.1.21 Workflow + ReActAgent + WenzaoConstraintRail).
+
+Strict separation of concerns:
+- Geometry kernel (vector_dsl.js) ONLY audits 5D DFM and computes 2-3 legal candidate bridges.
+- openJiuwen Agent decides HOW to repair based on user semantic intent (via atomic edit tools).
+- WenzaoConstraintRail blocks hard manufacturing redlines (e.g. 0.5 mm bridge, hero deletion,
+  skipping re-audit) BEFORE tool execution (tool_executions == 0).
+"""
+from __future__ import annotations
+
+import asyncio
+from copy import deepcopy
+import json
+import time
+import uuid
+from typing import Any
+
+from .engine import now, public_task
+from .jiuwen import AgentUnavailable, _prepare_sdk_env
+from .settings import framework_status
+
+PAPER_MIN_BRIDGE = {"120g": 2.2, "180g": 1.8, "250g": 1.5}
+
+VECTOR_SYSTEM_PROMPT = (
+    "你是纹造智作「面向可制造性约束的生成式设计智能体」。你只使用提供的几何工具完成六棱纸灯矢量设计与语义修补。"
+    "规则：\n"
+    "1) 如已有初始 elements，先调用 audit_vector_design 获取 5 维 DFM 账单与每个孤岛的合法 candidate_bridges；"
+    "若没有初始 elements，先调用 compose_vector_design 构图，再调用 audit_vector_design。\n"
+    "2) 审计返回 candidate_bridges 后，必须根据用户语义意图（例如保护哪个主体/轮廓/文字）选择最合适的合法桥位，"
+    "调用 add_bridge 并写明选择理由；如切口压折线或越界，调用 move_element 或 scale_element 微调。\n"
+    "3) 每次修改后必须再次调用 audit_vector_design 独立复检；严禁删除受保护主体/文字，严禁使用低于纸材下限的桥宽（硬红线不可豁免）。\n"
+    "4) 若请求要求突破硬制造红线（如强行要求 0.5 mm 桥宽），或无任何合法桥位，调用 request_confirmation 说明冲突并停止。"
+)
+
+VECTOR_TOOL_DEFINITIONS = {
+    "compose_vector_design": (
+        "按通用矢量 DSL 创建或更新六棱纸灯元素列表（支持 svg_path/polygon/circle/ellipse/rect/polyline_smooth/arc_band/wave_ridge/stencil_text）。",
+        {
+            "elements": {"type": "array", "description": "矢量图元对象数组，每个图元含 id, type, role(hero|text|background), sheet(A|B|both) 及几何参数"},
+            "paper_grade": {"type": "string", "enum": ["120g", "180g", "250g"]},
+            "height": {"type": "number"},
+            "width": {"type": "number"},
+        },
+        ["elements"],
+    ),
+    "audit_vector_design": (
+        "调用后端 SSOT 5 维 DFM 审计员（只算账不代修），返回孤岛坐标、合法 candidate_bridges、折线净距、镂空率与快照 SHA-256。",
+        {},
+        [],
+    ),
+    "add_bridge": (
+        "按选定的合法候选桥位添加一条连接桥，并在 reason 中说明为何选此桥位（如避开用户要求保护的主体或文字）。",
+        {
+            "bridge_id": {"type": "string"},
+            "sheet": {"type": "string", "enum": ["A", "B", "both"]},
+            "p1": {"type": "array", "items": {"type": "number"}},
+            "p2": {"type": "array", "items": {"type": "number"}},
+            "width_mm": {"type": "number"},
+            "direction": {"type": "string"},
+            "reason": {"type": "string"},
+        },
+        ["bridge_id", "sheet", "p1", "p2", "width_mm", "reason"],
+    ),
+    "move_element": (
+        "平移指定 id 的图元（用于避开 F1/F2 折线或 14 mm 边距）。",
+        {
+            "element_id": {"type": "string"},
+            "dx": {"type": "number"},
+            "dy": {"type": "number"},
+            "reason": {"type": "string"},
+        },
+        ["element_id", "dx", "dy", "reason"],
+    ),
+    "scale_element": (
+        "缩放指定 id 的图元。",
+        {
+            "element_id": {"type": "string"},
+            "scale": {"type": "number"},
+            "reason": {"type": "string"},
+        },
+        ["element_id", "scale", "reason"],
+    ),
+    "request_confirmation": (
+        "当存在无法满足的硬红线冲突或无合法桥位时，停止修改并向用户说明原因。",
+        {"reason": {"type": "string"}},
+        ["reason"],
+    ),
+    "export_vector_pack": (
+        "在独立 DFM 复检通过后导出 2 页试折版（trial）或 5 页完整版（full）。",
+        {"mode": {"type": "string", "enum": ["trial", "full"]}},
+        ["mode"],
+    ),
+}
+
+
+class VectorToolSession:
+    def __init__(self, worker, task: dict, elements: list[dict], max_calls: int = 12):
+        self.worker = worker
+        self.task = task
+        self.expected = dict(task["params"])
+        self.elements: list[dict] = deepcopy(elements)
+        self.generated = bool(elements)
+        self.inspected_hash: str | None = None
+        self.exported: str | None = None
+        self.confirmation: str | None = None
+        self.calls = 0
+        self.tool_executions = 0
+        self.max_calls = max_calls
+        self.draft_snapshot: dict | None = None
+        self.decision_log: list[dict[str, Any]] = []
+
+    def _trace(self, tool: str, summary: str, **extra):
+        self.task["trace"].append({"step": len(self.task["trace"]) + 1, "tool": tool, "summary": summary, **extra})
+
+    def _evaluate(self) -> dict:
+        res = self.worker.evaluate_vector({
+            "height": self.task["params"]["height"],
+            "width": self.task["params"]["width"],
+            "paper_grade": self.task["params"]["paper_grade"],
+            "lockStructure": self.task["params"].get("lockStructure", True),
+            "anchor": self.task.get("_anchor"),
+            "protected_element_ids": self.task.get("_protected_ids", []),
+            "elements": self.elements,
+        })
+        self.task["_result"] = res
+        self.task["analysis"] = res["analysis"]
+        self.task["preview_svg"] = res["preview_svg"]
+        self.task["snapshot_sha256"] = res["snapshot_sha256"]
+        self.task["dfm_overlay"] = res["dfm_overlay"]
+        self.task["sheets"] = res["sheets"]
+        if self.draft_snapshot is None:
+            self.draft_snapshot = {
+                "preview_svg": res["preview_svg"],
+                "dfm_overlay": deepcopy(res["dfm_overlay"]),
+                "analysis": deepcopy(res["analysis"]),
+                "snapshot_sha256": res["snapshot_sha256"],
+            }
+        return res
+
+    def _compact_audit(self, res: dict) -> dict:
+        a = res["analysis"]
+        return {
+            "ok": True,
+            "paper_grade": a["paper_grade"],
+            "min_bridge_mm_required": a["min_bridge_mm_required"],
+            "island_count": a["island_count"],
+            "bridge_count": a["bridge_count"],
+            "min_crease_clearance_mm": a["min_crease_clearance_mm"],
+            "min_seam_margin_mm": a["min_seam_margin_mm"],
+            "min_paper_web_mm": a["min_paper_web_mm"],
+            "cut_ratio": a["cut_ratio"],
+            "hero_intact": a["hero_intact"],
+            "trial_ready": a["trial_ready"],
+            "full_ready": a["full_ready"],
+            "snapshot_sha256": res["snapshot_sha256"][:16],
+            "warnings": [w["title"] for w in a["warnings"]],
+            "islands": res["dfm_overlay"]["islands"],
+            "crease_hits_count": len(res["dfm_overlay"]["crease_hits"]),
+        }
+
+    def execute(self, name: str, args: dict) -> dict:
+        if self.calls >= self.max_calls:
+            return {"ok": False, "error": f"已达到 {self.max_calls} 次工具调用上限。"}
+        self.calls += 1
+        self.tool_executions += 1
+        try:
+            if name == "compose_vector_design":
+                if "paper_grade" in args and args["paper_grade"] in PAPER_MIN_BRIDGE:
+                    self.task["params"]["paper_grade"] = args["paper_grade"]
+                if "height" in args:
+                    self.task["params"]["height"] = float(args["height"])
+                if "width" in args:
+                    self.task["params"]["width"] = float(args["width"])
+                self.elements = deepcopy(args["elements"])
+                self.generated = True
+                self.inspected_hash = None
+                res = self._evaluate()
+                self._trace(name, f"生成 {len(self.elements)} 个矢量图元（纸材 {self.task['params']['paper_grade']}）。")
+                return self._compact_audit(res)
+
+            if name == "audit_vector_design":
+                if not self.generated:
+                    raise ValueError("请先提供或生成矢量图元。")
+                res = self._evaluate()
+                self.inspected_hash = res["snapshot_sha256"]
+                self._trace(
+                    name,
+                    f"5维 DFM 审计：{res['analysis']['island_count']} 孤岛、折线距 {res['analysis']['min_crease_clearance_mm']} mm、镂空率 {res['analysis']['cut_ratio']*100:.1f}%。",
+                )
+                return self._compact_audit(res)
+
+            if name == "add_bridge":
+                grade = self.task["params"]["paper_grade"]
+                min_bw = PAPER_MIN_BRIDGE.get(grade, 1.8)
+                bw = float(args["width_mm"])
+                if bw < min_bw - 1e-6:
+                    raise ValueError(f"桥宽 {bw} mm 低于 {grade} 硬下限 {min_bw} mm。")
+                bridge_el = {
+                    "id": str(args["bridge_id"]),
+                    "type": "bridge_segment",
+                    "op": "bridge",
+                    "role": "background",
+                    "sheet": args.get("sheet", "A"),
+                    "p1": [float(args["p1"][0]), float(args["p1"][1])],
+                    "p2": [float(args["p2"][0]), float(args["p2"][1])],
+                    "width_mm": bw,
+                    "direction": str(args.get("direction", "")),
+                }
+                self.elements = [e for e in self.elements if e.get("id") != bridge_el["id"]]
+                self.elements.append(bridge_el)
+                self.inspected_hash = None
+                reason = str(args.get("reason", ""))[:300]
+                self.decision_log.append({
+                    "action": "add_bridge",
+                    "bridge_id": bridge_el["id"],
+                    "direction": bridge_el["direction"],
+                    "p1": bridge_el["p1"],
+                    "p2": bridge_el["p2"],
+                    "width_mm": bw,
+                    "reason": reason,
+                })
+                self._trace(name, f"添加语义连接桥 {bridge_el['id']}（方向 {bridge_el['direction'] or '自定义'}，宽 {bw} mm）：{reason}")
+                return {"ok": True, "added_bridge": bridge_el, "next": "请调用 audit_vector_design 独立复检。"}
+
+            if name == "move_element":
+                eid = str(args["element_id"])
+                dx, dy = float(args["dx"]), float(args["dy"])
+                found = False
+                for el in self.elements:
+                    if el.get("id") == eid:
+                        tr = dict(el.get("transform") or {})
+                        prev = tr.get("translate") or [0, 0]
+                        tr["translate"] = [float(prev[0]) + dx, float(prev[1]) + dy]
+                        el["transform"] = tr
+                        found = True
+                        break
+                if not found:
+                    raise ValueError(f"未找到图元 {eid}")
+                self.inspected_hash = None
+                reason = str(args.get("reason", ""))[:300]
+                self._trace(name, f"平移图元 {eid} ({dx:+.1f}, {dy:+.1f} mm)：{reason}")
+                return {"ok": True, "moved": eid, "next": "请调用 audit_vector_design 独立复检。"}
+
+            if name == "scale_element":
+                eid = str(args["element_id"])
+                sc = float(args["scale"])
+                if not (0.4 <= sc <= 2.0):
+                    raise ValueError("缩放系数须在 0.4–2.0 之间。")
+                found = False
+                for el in self.elements:
+                    if el.get("id") == eid:
+                        tr = dict(el.get("transform") or {})
+                        prev = tr.get("scale", 1.0)
+                        tr["scale"] = round((prev if isinstance(prev, (int, float)) else 1.0) * sc, 3)
+                        el["transform"] = tr
+                        found = True
+                        break
+                if not found:
+                    raise ValueError(f"未找到图元 {eid}")
+                self.inspected_hash = None
+                reason = str(args.get("reason", ""))[:300]
+                self._trace(name, f"缩放图元 {eid} (×{sc})：{reason}")
+                return {"ok": True, "scaled": eid, "next": "请调用 audit_vector_design 独立复检。"}
+
+            if name == "request_confirmation":
+                self.confirmation = str(args.get("reason", "存在冲突，等待用户确认。"))[:500]
+                self._trace(name, self.confirmation)
+                return {"ok": True, "awaiting_user": True}
+
+            if name == "export_vector_pack":
+                mode = args.get("mode", "full")
+                current_sha = self.task.get("_result", {}).get("snapshot_sha256")
+                if not self.generated or self.inspected_hash != current_sha:
+                    raise ValueError("导出前必须完成最新快照的独立 DFM 复检。")
+                if mode == "full" and not self.task["analysis"]["full_ready"]:
+                    raise ValueError("5 维 DFM 完整复检未通过，拒绝 5 页完整版导出。")
+                if mode == "trial" and not self.task["analysis"]["trial_ready"]:
+                    raise ValueError("结构检查未通过，拒绝 2 页试折版导出。")
+                self.exported = mode
+                self._trace(name, f"已放行同快照 {mode} 打印包（{current_sha[:12]}）。")
+                return {"ok": True, "mode": mode, "snapshot_sha256": current_sha}
+
+            raise ValueError(f"未知矢量工具: {name}")
+        except Exception as exc:
+            self._trace("tool_rejected", f"{name} 被拒绝：{exc}")
+            return {"ok": False, "error": str(exc)}
+
+    def finalize(self):
+        if self.generated:
+            res = self._evaluate()
+            self.task["draft_snapshot"] = self.draft_snapshot
+            self.task["decision_log"] = self.decision_log
+            self.task["elements"] = self.elements
+            if self.confirmation:
+                self.task["status"] = "needs_confirmation"
+                self.task["message"] = self.confirmation
+            elif res["analysis"]["full_ready"]:
+                self.task["status"] = "passed"
+                self.task["message"] = (
+                    f"5 维 DFM 复检通过（纸材 {res['analysis']['paper_grade']}，0 孤岛，折线距 "
+                    f"{res['analysis']['min_crease_clearance_mm']} mm，快照 {res['snapshot_sha256'][:12]}），已解锁 5 页完整打印。"
+                )
+            elif res["analysis"]["trial_ready"]:
+                self.task["status"] = "unresolved"
+                self.task["message"] = "结构通过但镂空仍有 DFM 告警：仅开放 2 页无镂空试折版，5 页完整版保持锁定。"
+            else:
+                self.task["status"] = "unresolved"
+                self.task["message"] = "结构或硬制造约束未通过，2 页试折与 5 页完整均禁止导出。"
+        else:
+            self.task["status"] = "needs_confirmation" if self.confirmation else "unresolved"
+            self.task["message"] = self.confirmation or "尚未生成有效矢量方案。"
+
+
+async def invoke_vector_workflow(settings, session: VectorToolSession, max_iterations: int = 8):
+    """Run 3-stage openJiuwen Workflow (ScopeLock -> ReActAgent+ConstraintRail -> IndependentAudit)."""
+    host = _prepare_sdk_env(settings)
+    from openjiuwen.core.foundation.llm import ModelClientConfig, ModelRequestConfig
+    from openjiuwen.core.foundation.tool import LocalFunction, ToolCard
+    from openjiuwen.core.session.workflow import create_workflow_session
+    from openjiuwen.core.single_agent import AgentCard, ReActAgent, ReActAgentConfig
+    from openjiuwen.core.workflow import End, Start, Workflow, WorkflowCard, WorkflowComponent
+
+    from .rails import WenzaoConstraintRail
+
+    rail = WenzaoConstraintRail(session, max_tool_calls=session.max_calls)
+    stages_executed: list[str] = []
+
+    class ScopeAndLockComponent(WorkflowComponent):
+        async def invoke(self, inputs, runtime, context):
+            stages_executed.append("scope_and_lock")
+            return {"query_json": inputs["query_json"]}
+
+    class DesignReActComponent(WorkflowComponent):
+        async def invoke(self, inputs, runtime, context):
+            stages_executed.append("react_design")
+            agent_id = f"wenzao_vec_{uuid.uuid4().hex[:12]}"
+            agent = ReActAgent(
+                card=AgentCard(
+                    id=agent_id,
+                    name="纹造智作矢量设计Agent",
+                    description="面向可制造性约束的语义矢量设计智能体",
+                )
+            )
+            vendor_options = {"extra_body": {"thinking": {"type": "disabled"}}} if host == "api.xiaomimimo.com" else {}
+            config = ReActAgentConfig(
+                model_name=settings.model,
+                model_provider="OpenAI",
+                max_iterations=max_iterations,
+                parallel_tool_calls=False,
+                model_client_config=ModelClientConfig(
+                    client_provider="OpenAI",
+                    api_key=settings.api_key,
+                    api_base=settings.api_base,
+                    auth_mode=settings.auth_mode,
+                    verify_ssl=True,
+                    timeout=settings.timeout,
+                    stream_first_chunk_timeout=None,
+                    use_shared_llm_http_client=False,
+                ),
+                model_config_obj=ModelRequestConfig(
+                    model=settings.model,
+                    temperature=0,
+                    max_tokens=1800,
+                    **vendor_options,
+                ),
+                prompt_template=[{"role": "system", "content": VECTOR_SYSTEM_PROMPT}],
+            )
+            agent.configure(config)
+            await agent.register_rail(rail)
+
+            registered = []
+            for name, (desc, props, req) in VECTOR_TOOL_DEFINITIONS.items():
+                def make_fn(tool_name):
+                    def run(**kwargs):
+                        return session.execute(tool_name, kwargs)
+                    return run
+
+                card = ToolCard(
+                    id=f"{name}_{agent_id}",
+                    name=name,
+                    description=desc,
+                    input_params={"type": "object", "properties": props, "required": req, "additionalProperties": False},
+                )
+                agent.ability_manager.add_ability(card, LocalFunction(card, make_fn(name)))
+                registered.append(name)
+
+            try:
+                result = await asyncio.wait_for(
+                    agent.invoke({"query": inputs["query_json"], "conversation_id": agent_id}),
+                    timeout=settings.task_timeout,
+                )
+                if result.get("result_type") == "error":
+                    raise AgentUnavailable("模型调用或矢量 Agent 执行失败。")
+                return {"agent_output": str(result.get("output", ""))[:1500]}
+            finally:
+                agent.ability_manager.remove_ability(registered)
+
+    class IndependentAuditComponent(WorkflowComponent):
+        async def invoke(self, inputs, runtime, context):
+            stages_executed.append("independent_audit")
+            session.finalize()
+            return {"agent_output": inputs["agent_output"], "final_status": session.task["status"]}
+
+    query_json = json.dumps(
+        {
+            "request": session.task["request"],
+            "paper_grade": session.task["params"]["paper_grade"],
+            "min_bridge_mm": PAPER_MIN_BRIDGE.get(session.task["params"]["paper_grade"], 1.8),
+            "height_mm": session.task["params"]["height"],
+            "width_mm": session.task["params"]["width"],
+            "lockStructure": session.task["params"].get("lockStructure", True),
+            "protected_element_ids": session.task.get("_protected_ids", []),
+            "initial_elements_count": len(session.elements),
+        },
+        ensure_ascii=False,
+    )
+
+    flow_id = f"wenzao_vec_flow_{uuid.uuid4().hex[:12]}"
+    flow = Workflow(
+        card=WorkflowCard(id=flow_id, name="wenzao_vector_workflow", version="2.1.0", description="SSOT 语义矢量设计三阶段工作流")
+    )
+    flow.set_start_comp("start", Start(), inputs_schema={"query_json": "${query_json}"})
+    flow.add_workflow_comp("scope_and_lock", ScopeAndLockComponent(), inputs_schema={"query_json": "${start.query_json}"})
+    flow.add_workflow_comp("react_design", DesignReActComponent(), inputs_schema={"query_json": "${scope_and_lock.query_json}"})
+    flow.add_workflow_comp("independent_audit", IndependentAuditComponent(), inputs_schema={"agent_output": "${react_design.agent_output}"})
+    flow.set_end_comp("end", End(), inputs_schema={"agent_output": "${independent_audit.agent_output}", "final_status": "${independent_audit.final_status}"})
+    flow.add_connection("start", "scope_and_lock")
+    flow.add_connection("scope_and_lock", "react_design")
+    flow.add_connection("react_design", "independent_audit")
+    flow.add_connection("independent_audit", "end")
+
+    wf_session = create_workflow_session(session_id=flow_id)
+    wf_output = await flow.invoke({"query_json": query_json}, session=wf_session)
+    output_data = wf_output.result if hasattr(wf_output, "result") and isinstance(wf_output.result, dict) else {}
+    return {
+        "output": output_data.get("agent_output", ""),
+        "workflow_stages": stages_executed,
+        "rail": rail.summary(),
+    }
+
+
+def run_baseline_nearest_bridge(worker, payload: dict) -> dict:
+    """Baseline 2.5: deterministic geometric heuristic (always picks shortest / highest-clearance bridge, ignores semantic intent)."""
+    elements = deepcopy(payload.get("elements") or [])
+    res = worker.evaluate_vector({**payload, "elements": elements})
+    chosen_directions = []
+    for idx, isl in enumerate(res["dfm_overlay"]["islands"]):
+        cands = isl.get("candidate_bridges") or []
+        if not cands:
+            continue
+        # Pure deterministic heuristic: shortest bridge length, tie-break by crease clearance
+        best = sorted(cands, key=lambda c: (c["length_mm"], -c["crease_clearance_mm"]))[0]
+        chosen_directions.append(best["direction"])
+        elements.append({
+            "id": f"rule_bridge_{idx}",
+            "type": "bridge_segment",
+            "op": "bridge",
+            "role": "background",
+            "sheet": isl["sheet"],
+            "p1": best["p1"],
+            "p2": best["p2"],
+            "width_mm": best["width_mm"],
+            "direction": best["direction"],
+        })
+    final = worker.evaluate_vector({**payload, "elements": elements})
+    return {
+        "mode": "baseline_2_5_deterministic_sort",
+        "chosen_directions": chosen_directions,
+        "full_ready": final["analysis"]["full_ready"],
+        "island_count": final["analysis"]["island_count"],
+        "snapshot_sha256": final["snapshot_sha256"],
+        "result": final,
+    }
+
+
+class VectorAgentEngine:
+    def __init__(self, worker, store, settings, max_iterations: int = 8, max_tool_calls: int = 12):
+        self.worker = worker
+        self.store = store
+        self.settings = settings
+        self.max_iterations = max_iterations
+        self.max_tool_calls = max_tool_calls
+
+    def create(self, payload: dict) -> dict:
+        if not self.settings.configured:
+            raise AgentUnavailable(self.settings.problem())
+        elements = deepcopy(payload.get("elements") or [])
+        protected_ids = list(
+            payload.get("protected_element_ids")
+            or [e["id"] for e in elements if isinstance(e, dict) and e.get("role") in {"hero", "text"} and e.get("id")]
+        )
+        height = float(payload.get("height", 200))
+        width = float(payload.get("width", 100))
+        paper_grade = str(payload.get("paper_grade", "180g"))
+        if paper_grade not in PAPER_MIN_BRIDGE:
+            paper_grade = "180g"
+
+        task = {
+            "id": uuid.uuid4().hex,
+            "product_type": "hexagon_vector",
+            "request": str(payload["request"]).strip(),
+            "status": "unresolved",
+            "mode": "openjiuwen",
+            "version": 1,
+            "params": {
+                "height": height,
+                "width": width,
+                "paper_grade": paper_grade,
+                "lockStructure": bool(payload.get("lock_structure", True)),
+            },
+            "trace": [],
+            "choices": [],
+            "created_at": now(),
+            "_anchor": {"structure": "hexagon", "height": height, "width": width},
+            "_locked": [],
+            "_protected_ids": protected_ids,
+            "_history": [],
+            "agent": {
+                "framework": "openjiuwen",
+                "version": framework_status()["version"],
+                "model": self.settings.model,
+                "verified_live_model": False,
+                "workflow_stages": [],
+                "rail": {"rail": "WenzaoConstraintRail", "events_count": 0, "tool_calls_observed": 0, "tool_calls_allowed": 0, "blocked_count": 0, "blocked_tools": []},
+            },
+        }
+        session = VectorToolSession(self.worker, task, elements, max_calls=self.max_tool_calls)
+        started = time.monotonic()
+        try:
+            wf_res = asyncio.run(invoke_vector_workflow(self.settings, session, max_iterations=self.max_iterations))
+            task["agent_summary"] = str(wf_res.get("output", ""))[:1500]
+            task["agent"]["workflow_stages"] = wf_res.get("workflow_stages", [])
+            task["agent"]["rail"] = wf_res.get("rail", task["agent"]["rail"])
+            task["agent"]["verified_live_model"] = not self.settings.fixture and session.calls > 0
+        except Exception:
+            task["status"] = "error"
+            task["message"] = "矢量 Agent 执行未完成，未标记为通过且未静默降级。"
+            session._trace("agent_error", "Agent 调用失败或超时。")
+        task["agent"]["tool_calls"] = session.calls
+        task["agent"]["tool_executions"] = session.tool_executions
+        task["agent"]["duration_s"] = round(time.monotonic() - started, 3)
+        task["updated_at"] = now()
+        self.store.save(task)
+        return self._public(task)
+
+    def _public(self, task: dict) -> dict:
+        out = public_task(task)
+        for key in ("snapshot_sha256", "dfm_overlay", "draft_snapshot", "decision_log", "sheets", "elements"):
+            if key in task:
+                out[key] = task[key]
+        return out
+
+    def verified_export(self, task_id: str, mode: str = "full"):
+        task = self.store.load(task_id)
+        if task.get("product_type") != "hexagon_vector":
+            raise ValueError("该任务不是矢量六棱任务。")
+        res = task.get("_result") or {}
+        analysis = res.get("analysis") or {}
+        if mode == "trial":
+            if not analysis.get("trial_ready") or not res.get("trial_print_html"):
+                raise ValueError("结构检查未通过，禁止导出 2 页试折版。")
+            return task, res
+        if not analysis.get("full_ready") or not res.get("full_print_html"):
+            raise ValueError("5 维 DFM 完整复检未通过，禁止导出 5 页完整版。")
+        return task, res

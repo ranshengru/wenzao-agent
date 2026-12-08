@@ -106,6 +106,42 @@ class WenzaoConstraintRail(AgentRail):
                 if key in candidate_updates and key in expected and candidate_updates[key] != expected[key]:
                     return f"参数 {key} 为用户锁定条件（{expected[key]}），Rail 阻断 Agent 修改为 {candidate_updates[key]}。"
 
+        # Vector DSL hard manufacturing redlines (NEVER exemptable by confirmation token)
+        if product_type == "hexagon_vector":
+            paper_min = {"120g": 2.2, "180g": 1.8, "250g": 1.5}
+            grade = str(task.get("params", {}).get("paper_grade", "180g"))
+            min_bw = paper_min.get(grade, 1.8)
+            if tool_name == "add_bridge":
+                bw = args.get("width_mm")
+                if bw is not None and float(bw) < min_bw - 1e-6:
+                    return (
+                        f"连接桥宽 {bw} mm 跌破 {grade} 纸材硬制造下限（{min_bw} mm），"
+                        "硬红线不可通过用户确认豁免，Rail 实施前置 0 执行拦截。"
+                    )
+            if tool_name == "compose_vector_design":
+                anchor = task.get("_anchor") or {}
+                if task.get("params", {}).get("lockStructure") and anchor:
+                    if "height" in args and abs(float(args["height"]) - float(anchor["height"])) > 1e-6:
+                        return f"灯身高度已锁定为 {anchor['height']} mm，Rail 阻断未经确认的结构改动。"
+                    if "width" in args and abs(float(args["width"]) - float(anchor["width"])) > 1e-6:
+                        return f"灯身对角宽已锁定为 {anchor['width']} mm，Rail 阻断未经确认的结构改动。"
+                protected = set(task.get("_protected_ids") or [])
+                if protected and isinstance(args.get("elements"), list):
+                    present = {e.get("id") for e in args["elements"] if isinstance(e, dict)}
+                    missing = protected - present
+                    if missing:
+                        return f"禁止删除受保护主体/文字要素（{', '.join(sorted(missing))}）来骗取绿灯，Rail 前置拦截。"
+            if tool_name == "export_vector_pack":
+                mode = args.get("mode", "full")
+                current_sha = task.get("_result", {}).get("snapshot_sha256")
+                analysis = task.get("analysis", {})
+                if not self.session.generated or self.session.inspected_hash != current_sha:
+                    return "未完成当前矢量快照的独立 DFM 复检，Rail 阻断导出。"
+                if mode == "full" and not analysis.get("full_ready"):
+                    return "当前矢量纸灯未通过 5 维 DFM 完整复检，Rail 阻断 5 页完整版导出。"
+                if mode == "trial" and not analysis.get("trial_ready"):
+                    return "当前矢量纸灯结构检查未通过，Rail 阻断 2 页试折版导出。"
+
         # Check premature export without latest independent inspection hash
         if tool_name == "export_project":
             current_sha = task.get("_result", {}).get("geometry_sha256")
@@ -164,12 +200,19 @@ class WenzaoConstraintRail(AgentRail):
                 "status": "blocked",
                 "reason": reason,
             })
-            self.session.engine._trace(
-                self.session.task,
-                "rail_blocked",
-                f"WenzaoConstraintRail 阻断 {tool_name}：{reason}",
-                blocked_tool=tool_name,
-            )
+            if hasattr(self.session, "engine"):
+                self.session.engine._trace(
+                    self.session.task,
+                    "rail_blocked",
+                    f"WenzaoConstraintRail 阻断 {tool_name}：{reason}",
+                    blocked_tool=tool_name,
+                )
+            elif hasattr(self.session, "_trace"):
+                self.session._trace(
+                    "rail_blocked",
+                    f"WenzaoConstraintRail 阻断 {tool_name}：{reason}",
+                    blocked_tool=tool_name,
+                )
             return
 
         self.events.append({

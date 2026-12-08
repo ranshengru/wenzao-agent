@@ -1,0 +1,49 @@
+{
+  "experiment": "same_draft_two_bridges_two_intents",
+  "model": "mimo-v2.6-flash",
+  "timestamp_utc": "2026-12-08T06:57:51.696600+00:00",
+  "records": [
+    {
+      "intent_id": "intent_protect_north_arch",
+      "label": "意图 A：保住上方拱环轮廓（桥位放下方 south）",
+      "expected_direction": "south",
+      "baseline_2_5": {
+        "chosen_direction": "east",
+        "full_ready": true,
+        "intent_preserved": false,
+        "snapshot_sha256": "1f530975c40f"
+      },
+      "semantic_agent": {
+        "chosen_direction": "south",
+        "reason": "用户要求保住上方拱环顶部轮廓完整、禁止在 north 方向搭桥；候选中东/西桥折线净距仅 7.7/7.2 mm，南向桥净距 23.9 mm 最优，且不触碰题字 bottom_title，故选 south 桥位连接孤岛 isl_A_1。",
+        "full_ready": true,
+        "intent_preserved": true,
+        "tool_calls": 4,
+        "duration_s": 37.106,
+        "verified_live_model": true,
+        "snapshot_sha256": "e159ef4c8a89"
+      }
+    },
+    {
+      "intent_id": "intent_protect_south_text",
+      "label": "意图 B：保住下方题字区域（桥位放上方 north）",
+      "expected_direction": "north",
+      "baseline_2_5": {
+        "chosen_direction": "east",
+        "full_ready": true,
+        "intent_preserved": false,
+        "snapshot_sha256": "1f530975c40f"
+      },
+      "semantic_agent": {
+        "chosen_direction": "north",
+        "reason": "用户要求保住下方题字印章区域、禁止在 south 搭桥，故排除 south 候选；east/west 两处折线净距仅 7.7/7.2 mm，偏近折线。选择 north 方向合法桥位（折线净距 23.9 mm 最优），桥宽 2.2 mm ≥ 1.8 mm 下限，仅触及受保护主体 hero_arch_ring 轮廓、不触碰 bottom_title，保持下方题字区干净。",
+        "full_ready": true,
+        "intent_preserved": true,
+        "tool_calls": 4,
+        "duration_s": 31.042,
+        "verified_live_model": true,
+        "snapshot_sha256": "e159ef4c8a89"
+      }
+    }
+  ]
+}

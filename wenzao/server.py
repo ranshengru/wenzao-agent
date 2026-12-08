@@ -19,6 +19,7 @@ from .jiuwen import AgentEngine, AgentUnavailable
 from .rate_limit import AgentQuotaExceeded, AgentRateLimiter
 from .settings import ModelSettings, framework_status
 from .store import TaskStore
+from .vector_agent import VectorAgentEngine
 
 load_dotenv(ROOT / ".env", override=False)
 
@@ -94,6 +95,17 @@ class ReviseTask(BaseModel):
         return self
 
 
+class CreateVectorTask(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    request: str = Field(min_length=1, max_length=2000)
+    paper_grade: Literal["120g", "180g", "250g"] = "180g"
+    height: float = Field(default=200.0, ge=100, le=300)
+    width: float = Field(default=100.0, ge=60, le=180)
+    lock_structure: StrictBool = True
+    elements: list[dict] = Field(default_factory=list)
+    protected_element_ids: list[str] = Field(default_factory=list)
+
+
 def create_app(data_dir=None, model_settings=None, rate_limiter=None):
     worker = GeometryWorker()
     store = TaskStore(data_dir or os.environ.get("WENZAO_DATA_DIR", ROOT / ".data" / "tasks"))
@@ -101,6 +113,7 @@ def create_app(data_dir=None, model_settings=None, rate_limiter=None):
     hexagon_engine = HexagonRulesEngine(worker, store)
     settings = model_settings or ModelSettings.from_env()
     agent_engine = AgentEngine(worker, store, settings)
+    vector_engine = VectorAgentEngine(worker, store, settings)
     limiter = rate_limiter or AgentRateLimiter()
 
     @asynccontextmanager
@@ -292,6 +305,19 @@ def create_app(data_dir=None, model_settings=None, rate_limiter=None):
 <div class="notice"><h1>打印两份，组成四面纸艺外壳</h1><p><strong>本版条件：{current}</strong></p><p>记录的文字需求：{title}（已确认的调整以本版条件为准）</p><p>选择 A4、100% 比例、关闭适应页面和页眉页脚；打印后先量100 mm校准线。当前只通过几何检查，实物仍需试制。</p><button onclick="window.print()">打印这两页</button></div>
 <section class="sheet">{result['cutting_svg']}</section><section class="sheet">{result['cutting_svg']}</section></html>'''
         )
+
+    @app.post("/api/vector/tasks", status_code=201)
+    def create_vector_task(payload: CreateVectorTask, request: Request):
+        limiter.check_and_consume(_client_ip(request))
+        return vector_engine.create(payload.model_dump())
+
+    @app.get("/api/vector/tasks/{task_id}/print", response_class=HTMLResponse)
+    def print_vector_task(task_id: str, mode: Literal["full", "trial"] = Query(default="full")):
+        try:
+            _, res = vector_engine.verified_export(task_id, mode=mode)
+            return HTMLResponse(res["trial_print_html"] if mode == "trial" else res["full_print_html"])
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @app.get("/", include_in_schema=False)
     def index():
