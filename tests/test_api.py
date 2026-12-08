@@ -135,10 +135,10 @@ def test_persistence_and_static_asset_routes(tmp_path):
         assert second.get(f"/api/tasks/{task['id']}/export.svg").status_code == 200
         page = second.get("/")
         assert page.status_code == 200
-        paths = re.findall(r'(?:src|href)="(/static/[^\"]+)"', page.text)
+        paths = re.findall(r'(?:src|href)="((?:/)?static/[^\"]+)"', page.text)
         assert len(paths) >= 2
         for path in paths:
-            assert second.get(path).status_code == 200
+            assert second.get(path if path.startswith("/") else f"/{path}").status_code == 200
 
 
 def test_export_rechecks_geometry_instead_of_trusting_status(client):
