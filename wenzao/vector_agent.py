@@ -397,7 +397,7 @@ async def invoke_vector_workflow(settings, session: VectorToolSession, max_itera
                     agent.invoke({"query": inputs["query_json"], "conversation_id": agent_id}),
                     timeout=settings.task_timeout,
                 )
-                if result.get("result_type") == "error":
+                if result.get("result_type") == "error" and not session.generated:
                     raise AgentUnavailable("模型调用或矢量 Agent 执行失败。")
                 return {"agent_output": str(result.get("output", ""))[:1500]}
             finally:
@@ -482,7 +482,7 @@ def run_baseline_nearest_bridge(worker, payload: dict) -> dict:
 
 
 class VectorAgentEngine:
-    def __init__(self, worker, store, settings, max_iterations: int = 8, max_tool_calls: int = 12, ops=None):
+    def __init__(self, worker, store, settings, max_iterations: int = 12, max_tool_calls: int = 16, ops=None):
         self.worker = worker
         self.store = store
         self.settings = settings
