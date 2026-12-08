@@ -111,7 +111,11 @@ async def invoke_workflow(settings, session, *, product_type: str = "flat_shell"
                     description="受几何工具、openJiuwen ConstraintRail 与用户硬约束控制的纸艺设计助手",
                 )
             )
-            vendor_options = {"extra_body": {"thinking": {"type": "disabled"}}} if host == "api.xiaomimimo.com" else {}
+            vendor_options = {}
+            if host == "api.xiaomimimo.com":
+                vendor_options = {"extra_body": {"thinking": {"type": "disabled"}}}
+            elif "qwen" in settings.model.lower():
+                vendor_options = {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
             prompt = HEXAGON_SYSTEM_PROMPT if product_type == "hexagon_lamp" else FLAT_SYSTEM_PROMPT
             config = ReActAgentConfig(
                 model_name=settings.model,

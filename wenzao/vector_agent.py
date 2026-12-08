@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 from copy import deepcopy
 import json
+import os
 import time
 import uuid
 from typing import Any
@@ -18,6 +19,7 @@ from typing import Any
 from .engine import now, public_task
 from .jiuwen import AgentUnavailable, _prepare_sdk_env
 from .settings import framework_status
+from .vision_critic import run_vision_review
 
 PAPER_MIN_BRIDGE = {"120g": 2.2, "180g": 1.8, "250g": 1.5}
 
@@ -349,7 +351,11 @@ async def invoke_vector_workflow(settings, session: VectorToolSession, max_itera
                     description="面向可制造性约束的语义矢量设计智能体",
                 )
             )
-            vendor_options = {"extra_body": {"thinking": {"type": "disabled"}}} if host == "api.xiaomimimo.com" else {}
+            vendor_options: dict[str, Any] = {}
+            if host == "api.xiaomimimo.com":
+                vendor_options = {"extra_body": {"thinking": {"type": "disabled"}}}
+            elif "qwen" in settings.model.lower():
+                vendor_options = {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
             config = ReActAgentConfig(
                 model_name=settings.model,
                 model_provider="OpenAI",
@@ -424,6 +430,7 @@ async def invoke_vector_workflow(settings, session: VectorToolSession, max_itera
     )
 
     flow_id = f"wenzao_vec_flow_{uuid.uuid4().hex[:12]}"
+    os.environ["WORKFLOW_EXECUTE_TIMEOUT"] = "150"
     flow = Workflow(
         card=WorkflowCard(id=flow_id, name="wenzao_vector_workflow", version="2.1.0", description="SSOT 语义矢量设计三阶段工作流")
     )
@@ -610,6 +617,7 @@ class VectorAgentEngine:
         if self.ops:
             self.ops.record_ai(ok=ai_ok, duration_s=duration_s, rail_blocks=task["agent"]["rail"].get("blocked_count", 0))
         if task.get("snapshot_sha256"):
+            task["vision_review"] = run_vision_review(task)
             task["_history"].append(self._version_entry(task, "ai_create", f"初版生成：{task['request'][:40]}"))
         task["updated_at"] = now()
         self.store.save(task)
@@ -658,6 +666,8 @@ class VectorAgentEngine:
                 working["agent"]["duration_s"] = duration_s
                 if self.ops:
                     self.ops.record_ai(ok=True, duration_s=duration_s, rail_blocks=working["agent"]["rail"].get("blocked_count", 0))
+                if working.get("snapshot_sha256"):
+                    working["vision_review"] = run_vision_review(working)
                 working.setdefault("_history", []).append(self._version_entry(working, "ai_revise", f"局部改稿：{instr[:40]}"))
                 working["updated_at"] = now()
                 self.store.save(working)
@@ -790,7 +800,7 @@ class VectorAgentEngine:
 
     def _public(self, task: dict) -> dict:
         out = public_task(task)
-        for key in ("title", "snapshot_sha256", "dfm_overlay", "draft_snapshot", "decision_log", "sheets", "elements", "failed_attempt"):
+        for key in ("title", "snapshot_sha256", "dfm_overlay", "draft_snapshot", "decision_log", "sheets", "elements", "failed_attempt", "vision_review"):
             if key in task:
                 out[key] = task[key]
         out["protected_element_ids"] = list(task.get("_protected_ids") or [])
