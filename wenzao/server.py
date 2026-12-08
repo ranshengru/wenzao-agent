@@ -3,6 +3,7 @@ import html
 import json
 import os
 from typing import Literal
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -15,6 +16,7 @@ from .engine import Engine, LIMITATIONS, PATTERNS, public_task
 from .geometry import GeometryError, GeometryWorker, ROOT
 from .hexagon_engine import HEX_DENSITIES, HEX_FORMS, HEX_LIMITATIONS, HexagonRulesEngine
 from .jiuwen import AgentEngine, AgentUnavailable
+from .rate_limit import AgentQuotaExceeded, AgentRateLimiter
 from .settings import ModelSettings, framework_status
 from .store import TaskStore
 
@@ -92,13 +94,14 @@ class ReviseTask(BaseModel):
         return self
 
 
-def create_app(data_dir=None, model_settings=None):
+def create_app(data_dir=None, model_settings=None, rate_limiter=None):
     worker = GeometryWorker()
     store = TaskStore(data_dir or os.environ.get("WENZAO_DATA_DIR", ROOT / ".data" / "tasks"))
     engine = Engine(worker, store)
     hexagon_engine = HexagonRulesEngine(worker, store)
     settings = model_settings or ModelSettings.from_env()
     agent_engine = AgentEngine(worker, store, settings)
+    limiter = rate_limiter or AgentRateLimiter()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -109,6 +112,7 @@ def create_app(data_dir=None, model_settings=None):
     app.state.engine = engine
     app.state.hexagon_engine = hexagon_engine
     app.state.agent_engine = agent_engine
+    app.state.rate_limiter = limiter
 
     extra_hosts = [h.strip() for h in os.environ.get("WENZAO_ALLOWED_HOSTS", "").split(",") if h.strip()]
     allowed_hosts = ["127.0.0.1", "localhost", "testserver", *extra_hosts]
@@ -118,8 +122,11 @@ def create_app(data_dir=None, model_settings=None):
     async def local_origin(request: Request, call_next):
         if request.method in {"POST", "PUT", "DELETE", "PATCH"}:
             origin = request.headers.get("origin")
-            if origin and origin != str(request.base_url).rstrip("/"):
-                return JSONResponse({"detail": "请在本机项目页面内操作。"}, status_code=403)
+            if origin:
+                origin_host = urlsplit(origin).hostname
+                base_origin = str(request.base_url).rstrip("/")
+                if origin != base_origin and origin_host not in allowed_hosts:
+                    return JSONResponse({"detail": "请在本机或授权域名页面内操作。"}, status_code=403)
             if request.headers.get("content-length", "").isdigit() and int(request.headers["content-length"]) > 10000:
                 return JSONResponse({"detail": "需求内容过长。"}, status_code=413)
         response = await call_next(request)
@@ -139,6 +146,20 @@ def create_app(data_dir=None, model_settings=None):
     async def unavailable_agent(request, exc):
         return JSONResponse({"detail": str(exc)}, status_code=503)
 
+    @app.exception_handler(AgentQuotaExceeded)
+    async def quota_exceeded(request, exc):
+        return JSONResponse(
+            {"detail": str(exc), "reason": exc.reason, "retry_after_s": exc.retry_after_s},
+            status_code=429,
+            headers={"Retry-After": str(exc.retry_after_s)},
+        )
+
+    def _client_ip(request: Request) -> str:
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
+        return request.client.host if request.client else "unknown"
+
     @app.get("/api/health")
     def health():
         return {
@@ -146,6 +167,7 @@ def create_app(data_dir=None, model_settings=None):
             "version": APP_VERSION,
             "agent_framework": framework_status(),
             "mcp_server": "paper-craft-dfm-mcp",
+            "quota": limiter.status(),
         }
 
     @app.get("/api/config")
@@ -167,6 +189,7 @@ def create_app(data_dir=None, model_settings=None):
             "version": APP_VERSION,
             "agent_framework": framework_status(),
             "mcp_server": "paper-craft-dfm-mcp",
+            "quota": limiter.status(),
             "model_setup_message": settings.problem() or "模型接口已配置；选择 Agent 模式可发起 openJiuwen Workflow + ConstraintRail 真实调用。",
             "available_modes": [
                 {"id": "rules", "name": "本地规则基线", "available": True},
@@ -175,10 +198,11 @@ def create_app(data_dir=None, model_settings=None):
         }
 
     @app.post("/api/tasks", status_code=201)
-    def create_task(payload: CreateTask):
+    def create_task(payload: CreateTask, request: Request):
         data = payload.model_dump(exclude_none=True)
         selected = data.get("execution_mode") or settings.selected_mode()
         if selected == "openjiuwen":
+            limiter.check_and_consume(_client_ip(request))
             return agent_engine.create(data)
         if data.get("product_type") == "hexagon_lamp":
             return hexagon_engine.create(data)
@@ -189,11 +213,12 @@ def create_app(data_dir=None, model_settings=None):
         return public_task(store.load(task_id))
 
     @app.post("/api/tasks/{task_id}/revise")
-    def revise(task_id: str, payload: ReviseTask):
+    def revise(task_id: str, payload: ReviseTask, request: Request):
         try:
             task = store.load(task_id)
             data = payload.model_dump(exclude_none=True)
             if task["mode"] == "openjiuwen":
+                limiter.check_and_consume(_client_ip(request))
                 return agent_engine.revise(task_id, data)
             if task.get("product_type") == "hexagon_lamp":
                 return hexagon_engine.revise(task_id, data)

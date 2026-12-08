@@ -1,0 +1,24 @@
+services:
+  wenzao-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: wenzao-agent:1.0.0-demo
+    container_name: wenzao-agent
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      WENZAO_HOST: "0.0.0.0"
+      WENZAO_PORT: "8765"
+      WENZAO_AGENT_RPM_PER_IP: "${WENZAO_AGENT_RPM_PER_IP:-10}"
+      WENZAO_AGENT_DAILY_CAP: "${WENZAO_AGENT_DAILY_CAP:-200}"
+      WENZAO_ALLOWED_HOSTS: "${WENZAO_ALLOWED_HOSTS:-project.zhangtim.cn}"
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - wenzao_data:/app/.data
+
+volumes:
+  wenzao_data:

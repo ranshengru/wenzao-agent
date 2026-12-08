@@ -1,0 +1,13 @@
+.git
+.venv
+.data
+.pytest_cache
+__pycache__
+*.pyc
+node_modules
+.env
+*.zip
+.DS_Store
+logs
+submission
+evidence/physical/*.pdf

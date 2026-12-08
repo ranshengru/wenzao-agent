@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "package_type": "mcp",
+  "name": "paper-craft-dfm-mcp",
+  "display_name": "纸艺与平面激光切割 DFM 几何审计器 (Paper-Craft DFM MCP)",
+  "version": "1.0.0",
+  "description": "面向 2D 纸艺镂空、折叠贺卡、镂空书签及六棱纸灯的确定性可制造性（DFM）几何审计与参数化制版 MCP 服务。支持布尔连通性（孤岛）检测、线段级折线/边缘安全距审计、A4 边界校核及六棱纸灯分级打印导出。",
+  "author": "猫猫队 (Wenzao Agent Team)",
+  "license": "Apache-2.0",
+  "homepage": "https://project.zhangtim.cn/agent/",
+  "tags": [
+    "dfm",
+    "paper-craft",
+    "laser-cut",
+    "geometry-audit",
+    "mcp",
+    "openjiuwen"
+  ],
+  "integration": {
+    "type": "stdio-mcp",
+    "config_file": "mcp.json",
+    "entrypoint": "python -m mcp_server.paper_craft_dfm_mcp"
+  },
+  "icon": "icon.png",
+  "tools": [
+    {
+      "name": "audit_2d_cutout_dfm",
+      "description": "对任意 2D 平面镂空多边形（如镂空书签、折叠贺卡、装饰隔断、激光切割薄片）执行布尔连通性（孤岛）、线段级折线避让、边距与 A4 范围审计。"
+    },
+    {
+      "name": "evaluate_hexagon_lamp",
+      "description": "生成并审计六棱纸灯 6 种参数化纹样，输出孤岛数、连接桥数、折线安全距、胶舌禁切带与快照 SHA-256。"
+    },
+    {
+      "name": "export_hexagon_print_pack",
+      "description": "按双门控规则导出六棱纸灯 2 页无镂空试折版或 5 页完整 A4 打印包（未通过复检自动拒绝 5 页导出）。"
+    }
+  ],
+  "examples": [
+    {
+      "lang": "zh",
+      "title": "审计一枚 50×150 mm 镂空书签是否存在悬空孤岛",
+      "prompt": "调用 audit_2d_cutout_dfm 检查一枚 50×150 mm 书签的环形镂空多边形，边距要求 ≥ 6 mm，判断是否存在裁切后脱落的孤岛纸片。"
+    },
+    {
+      "lang": "zh",
+      "title": "审计 140×100 mm 对折贺卡的中线折痕安全距",
+      "prompt": "调用 audit_2d_cutout_dfm 检查 140×100 mm 对折贺卡（x=70 mm 为中折线，要求折线两侧 ≥ 4 mm 禁切带）上的窗格镂空是否压折线。"
+    },
+    {
+      "lang": "en",
+      "title": "Audit a 50x150 mm hollow bookmark for stranded islands",
+      "prompt": "Call audit_2d_cutout_dfm on a 50x150 mm paper bookmark with a ring cutout and 6 mm border margin to detect stranded paper islands before cutting."
+    },
+    {
+      "lang": "en",
+      "title": "Verify crease clearance on a folded 140x100 mm greeting card",
+      "prompt": "Call audit_2d_cutout_dfm on a 140x100 mm folded greeting card with a vertical fold at x=70 mm and 4 mm minimum crease clearance."
+    }
+  ]
+}

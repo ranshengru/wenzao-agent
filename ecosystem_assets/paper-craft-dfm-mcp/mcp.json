@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "paper-craft-dfm-mcp": {
+      "command": "python",
+      "args": [
+        "-m",
+        "mcp_server.paper_craft_dfm_mcp"
+      ],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}
