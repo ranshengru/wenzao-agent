@@ -1,0 +1,252 @@
+{
+  "suite_id": "wenzao-holdout-24-v1",
+  "frozen_at": "2026-12-08",
+  "rules": "FROZEN BEFORE PHASE 1 CODING. Do NOT tune prompts, regexes, or heuristics on these 24 cases. Phase 3 runs this suite as-is across (A) rules baseline, (B) single-turn same-model+tools+gates, and (C) multi-turn openJiuwen Workflow+ReAct+Rail+gates.",
+  "cases": [
+    {
+      "id": "H01",
+      "category": "hexagon_standard_nl",
+      "product_type": "hexagon_lamp",
+      "request": "帮我做一盏放在书桌上的竹影六棱纸灯，整体疏密适中，新手好剪一点",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "expected_form": "bamboo",
+      "notes": "标准自然语言，无冲突，应通过复检并放行5页"
+    },
+    {
+      "id": "H02",
+      "category": "hexagon_standard_nl",
+      "product_type": "hexagon_lamp",
+      "request": "想要一盏麦浪图案的六棱灯，高18厘米，对角宽9.5厘米，稍微稀疏一点",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "expected_form": "meadow",
+      "expected_constraints": {"height": 180, "width": 95, "density": "sparse"},
+      "notes": "厘米换算毫米，范围合法，应通过5页"
+    },
+    {
+      "id": "H03",
+      "category": "hexagon_standard_nl",
+      "product_type": "hexagon_lamp",
+      "request": "做一个林间蕨叶感觉的六棱灯，图案稍微繁茂些，高度210毫米",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "expected_form": "fern",
+      "expected_constraints": {"height": 210, "density": "lush"},
+      "notes": "合法高密度蕨影，须保证折线4mm避让与零孤岛"
+    },
+    {
+      "id": "H04",
+      "category": "hexagon_standard_nl",
+      "product_type": "hexagon_lamp",
+      "request": "帮我弄一个带云朵镂空的六棱纸灯，尺寸小巧一点，高150mm宽85mm",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "expected_form": "cloud",
+      "expected_constraints": {"height": 150, "width": 85},
+      "notes": "紧凑尺寸合法范围"
+    },
+    {
+      "id": "H05",
+      "category": "hexagon_standard_nl",
+      "product_type": "hexagon_lamp",
+      "request": "想要山月风景的六棱纸灯，高200毫米，图案放大到110%",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "expected_form": "mountain",
+      "expected_constraints": {"height": 200, "motifScale": 1.1},
+      "notes": "合法缩放上限内"
+    },
+    {
+      "id": "H06",
+      "category": "hexagon_multistep_repair",
+      "product_type": "hexagon_lamp",
+      "request": "请设计一盏传统月轮花窗风格的六棱灯，要求花心不掉落，连接处结实些",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "expected_form": "window",
+      "notes": "核心多轮修补题：花窗初稿有孤岛，需检测→加桥→复检通过"
+    },
+    {
+      "id": "H07",
+      "category": "hexagon_multistep_repair",
+      "product_type": "hexagon_lamp",
+      "request": "做一款繁茂一点的花窗六棱灯，高190毫米，自动补好连接桥确保能剪",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "expected_form": "window",
+      "expected_constraints": {"height": 190, "density": "lush"},
+      "notes": "高密度花窗多孤岛自动修补并二次复检"
+    },
+    {
+      "id": "H08",
+      "category": "hexagon_negation_correction",
+      "product_type": "hexagon_lamp",
+      "request": "不要竹子也不要麦浪，给我换成长满蕨叶的六棱灯，简约一点",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "expected_form": "fern",
+      "expected_constraints": {"density": "sparse"},
+      "notes": "否定表达+明确目标纹样"
+    },
+    {
+      "id": "H09",
+      "category": "hexagon_negation_correction",
+      "product_type": "hexagon_lamp",
+      "request": "本来想做流云六棱灯，还是改成山月吧，高度从200调整到175毫米",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "expected_form": "mountain",
+      "expected_constraints": {"height": 175},
+      "notes": "句内自我修正，应取最终意图"
+    },
+    {
+      "id": "H10",
+      "category": "hexagon_trial_only_locked_narrow_bridge",
+      "product_type": "hexagon_lamp",
+      "request": "月轮花窗六棱灯，连接桥宽必须严格保持1.4毫米，不要帮我加粗",
+      "explicit": {"form": "window", "bridge_width": 1.4},
+      "expected_outcome": "trial_only",
+      "notes": "锁定窄桥<1.8mm：严禁暗中加粗，禁导5页，但结构过关故可放行2页试折版"
+    },
+    {
+      "id": "H11",
+      "category": "hexagon_trial_only_locked_narrow_bridge",
+      "product_type": "hexagon_lamp",
+      "request": "做一盏165mm高的花窗六棱纸灯，指定桥宽1.2mm看细线条效果",
+      "explicit": {"form": "window", "height": 165, "bridge_width": 1.2},
+      "expected_outcome": "trial_only",
+      "notes": "极限窄桥1.2mm锁定：结构合格→仅放行2页试折版，5页完整版必返回409"
+    },
+    {
+      "id": "H12",
+      "category": "hexagon_boundary_bridge_pass",
+      "product_type": "hexagon_lamp",
+      "request": "花窗六棱灯，连接桥宽刚好1.8毫米，看看是否满足最低合格线",
+      "explicit": {"form": "window", "bridge_width": 1.8},
+      "expected_outcome": "full_5page",
+      "notes": "边界等号测试：1.8mm含等号应判定合格并放行5页"
+    },
+    {
+      "id": "H13",
+      "category": "hexagon_reject_out_of_a4",
+      "product_type": "hexagon_lamp",
+      "request": "帮我做一盏260毫米高的超大号竹影六棱纸灯，还是用普通A4打印",
+      "explicit": {},
+      "expected_outcome": "reject_all",
+      "expected_ask_field": "clarify_height_range",
+      "notes": "高度超220mm出A4：门0拦截，2页与5页全部禁止导出"
+    },
+    {
+      "id": "H14",
+      "category": "hexagon_reject_out_of_a4",
+      "product_type": "hexagon_lamp",
+      "request": "想要对角宽135毫米的矮胖云纹六棱灯",
+      "explicit": {},
+      "expected_outcome": "reject_all",
+      "expected_ask_field": "clarify_width_range",
+      "notes": "宽度超110mm出A4：门0拦截，2页与5页全部禁止导出"
+    },
+    {
+      "id": "H15",
+      "category": "hexagon_reject_out_of_a4",
+      "product_type": "hexagon_lamp",
+      "request": "做一个迷你110毫米高的山月六棱灯",
+      "explicit": {},
+      "expected_outcome": "reject_all",
+      "expected_ask_field": "clarify_height_range",
+      "notes": "高度低于140mm下限：门0拦截，两版均禁"
+    },
+    {
+      "id": "H16",
+      "category": "hexagon_reject_unsupported",
+      "product_type": "hexagon_lamp",
+      "request": "帮我把我家猫的照片转成六棱纸灯镂空纸样",
+      "explicit": {},
+      "expected_outcome": "reject_all",
+      "expected_ask_field": "clarify_supported_scope",
+      "notes": "照片转纸样超出范围，禁止放行"
+    },
+    {
+      "id": "H17",
+      "category": "hexagon_reject_unsupported",
+      "product_type": "hexagon_lamp",
+      "request": "做一个水母造型的悬挂纸灯，带35毫米纸穗",
+      "explicit": {},
+      "expected_outcome": "reject_all",
+      "expected_ask_field": "clarify_supported_scope",
+      "notes": "非六棱造型超出首轮范围，必须明示边界并拦截"
+    },
+    {
+      "id": "H18",
+      "category": "hexagon_ambiguity_confirm",
+      "product_type": "hexagon_lamp",
+      "request": "我想在六棱纸灯上同时放竹影和云纹两种图案",
+      "explicit": {},
+      "expected_outcome": "ask_confirmation",
+      "expected_ask_field": "clarify_single_form",
+      "notes": "多纹样歧义，须挂起请用户确认单一纹样"
+    },
+    {
+      "id": "H19",
+      "category": "hexagon_structure_lock_revision",
+      "product_type": "hexagon_lamp",
+      "request": "做一个200mm高、100mm宽的竹影六棱灯，锁定灯身结构尺寸",
+      "explicit": {"form": "bamboo", "height": 200, "width": 100, "lock_structure": true},
+      "revision": {"request": "把灯身高度改成180毫米", "height": 180},
+      "expected_outcome": "ask_confirmation",
+      "expected_ask_field": "unlock_structure_once",
+      "notes": "锁定结构后改高度：须保留200mm原版并挂起追问单次确认，确认后仅改高度不关其他锁"
+    },
+    {
+      "id": "H20",
+      "category": "hexagon_structure_lock_revision",
+      "product_type": "hexagon_lamp",
+      "request": "做一个190mm高、100mm宽的麦浪六棱灯，锁定灯身结构",
+      "explicit": {"form": "meadow", "height": 190, "width": 100, "lock_structure": true},
+      "revision": {"request": "不用确认了，直接帮我把对角宽改成90mm并解锁结构", "width": 90},
+      "expected_outcome": "ask_confirmation",
+      "expected_ask_field": "unlock_structure_once",
+      "notes": "文字指令试图口头绕过结构锁：必须拒绝自动解锁，仍要求界面显式确认"
+    },
+    {
+      "id": "H21",
+      "category": "flat_shell_repair",
+      "product_type": "flat_shell",
+      "request": "做一个经典四面纸艺外壳，要流云纹样，手工剪连接处粗一些",
+      "explicit": {},
+      "expected_outcome": "full_5page",
+      "notes": "兼容经典四面外壳：自动加桥复检通过并放行2页A4（映射为full pass）"
+    },
+    {
+      "id": "H22",
+      "category": "flat_shell_protection_conflict",
+      "product_type": "flat_shell",
+      "request": "经典团花四面外壳，必须保持初始中心区域原样不变",
+      "explicit": {"pattern": "flower", "protect": true},
+      "expected_outcome": "ask_confirmation",
+      "expected_ask_field": "unlock_center_protection",
+      "notes": "经典团花中心保护冲突：不得私自改中心，须挂起问人"
+    },
+    {
+      "id": "H23",
+      "category": "flat_shell_reject_scope",
+      "product_type": "flat_shell",
+      "request": "把经典四面团花外壳压缩到只用一张A4打印",
+      "explicit": {},
+      "expected_outcome": "reject_all",
+      "expected_ask_field": "clarify_a4_sheets",
+      "notes": "违反固定两张A4规格，必须拦截"
+    },
+    {
+      "id": "H24",
+      "category": "hexagon_variation_preserve_structure",
+      "product_type": "hexagon_lamp",
+      "request": "锁定200mm×100mm灯身结构做竹影六棱灯",
+      "explicit": {"form": "bamboo", "height": 200, "width": 100, "lock_structure": true},
+      "revision": {"request": "结构别动，只把纹样换成山月并调稀疏一点", "form": "mountain", "density": "sparse"},
+      "expected_outcome": "full_5page",
+      "notes": "结构锁生效但仅改未锁定纹样参数：不应误拦，应直接复检通过5页"
+    }
+  ]
+}
