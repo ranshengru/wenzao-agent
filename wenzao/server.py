@@ -117,8 +117,9 @@ class ReviseVectorTask(BaseModel):
 
 class ManualVectorEdit(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    op: Literal["move", "scale", "delete", "set_paper_grade", "set_bridge_width"]
+    op: Literal["move", "scale", "delete", "set_paper_grade", "set_bridge_width", "rename"]
     element_id: str | None = Field(default=None, max_length=80)
+    title: str | None = Field(default=None, max_length=80)
     dx: float | None = Field(default=None, ge=-100, le=100)
     dy: float | None = Field(default=None, ge=-150, le=150)
     scale: float | None = Field(default=None, ge=0.5, le=1.8)

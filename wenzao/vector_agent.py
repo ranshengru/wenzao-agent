@@ -744,6 +744,14 @@ class VectorAgentEngine:
                     raise ValueError(f"未找到连接桥 {eid}")
                 el["width_mm"] = bw
                 summary = f"手动调整连接桥 {eid} 宽为 {bw} mm"
+            elif op == "rename":
+                new_title = str(payload.get("title") or "").strip()[:40]
+                if not new_title:
+                    raise ValueError("名称不能为空。")
+                task["title"] = new_title
+                task["updated_at"] = now()
+                self.store.save(task)
+                return self._public(task)
             else:
                 raise ValueError(f"不支持的手动编辑操作: {op}")
 
@@ -788,6 +796,8 @@ class VectorAgentEngine:
                 "title": t.get("title") or t.get("request", "")[:32],
                 "version": t.get("version", 1),
                 "status": t.get("status", "unresolved"),
+                "full_ready": bool((t.get("analysis") or {}).get("full_ready")),
+                "warning_count": int((t.get("analysis") or {}).get("warning_count", 0)),
                 "paper_grade": t.get("params", {}).get("paper_grade", "180g"),
                 "snapshot_sha256": str(t.get("snapshot_sha256", ""))[:12],
                 "updated_at": t.get("updated_at") or t.get("created_at"),
