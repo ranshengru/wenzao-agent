@@ -88,4 +88,28 @@ test('通用 2D DFM 审计能检测折线侵入与环形孤岛', () => {
   assert.equal(ringIsland.dfm_passed, false);
   assert.equal(ringIsland.island_count, 1);
   assert.ok(ringIsland.warnings.some((w) => w.code === 'stranded_islands'));
+
+  // Segment-level crossing check: endpoints are 6mm away from fold x=50 (44 and 56),
+  // yet the horizontal edges cross x=50 directly -> min_crease_clearance_mm MUST be 0!
+  const crossFold = audit2DCutoutDFM({
+    sheet_width_mm: 100,
+    sheet_height_mm: 150,
+    fold_lines_x_mm: [50],
+    min_crease_clearance_mm: 4,
+    cutouts: [[[44, 30], [56, 30], [56, 60], [44, 60]]],
+  });
+  assert.equal(crossFold.dfm_passed, false);
+  assert.equal(crossFold.min_crease_clearance_mm, 0);
+  assert.ok(crossFold.warnings.some((w) => w.code === 'crease_violation'));
+});
+
+test('花窗连接桥宽边界等号：1.8 mm 合格放行，1.4 mm 拒绝 5 页', () => {
+  const passBoundary = evaluateHexagon({params: {form: 'window', bridgeWidth: 1.8}, repair: true});
+  assert.equal(passBoundary.analysis.geometry_clear, true);
+  assert.equal(passBoundary.analysis.full_ready, true);
+  assert.match(passBoundary.full_print_html, /data-snapshot-sha256="[0-9a-f]{64}"/);
+
+  const failNarrow = evaluateHexagon({params: {form: 'window', bridgeWidth: 1.4}, repair: true});
+  assert.equal(failNarrow.analysis.full_ready, false);
+  assert.equal(failNarrow.analysis.trial_ready, true);
 });

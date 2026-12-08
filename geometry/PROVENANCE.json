@@ -1,9 +1,25 @@
 {
+  "entries": [
+    {
+      "source_relative_to_project": "../wenzao-workshop/src/geometry.js",
+      "snapshot": "geometry/core.js",
+      "sha256": "75e0f824d86c7cff26b74ee464d8d264a84aea75797b145250f6e7c6a685d568",
+      "source_sha256": "75e0f824d86c7cff26b74ee464d8d264a84aea75797b145250f6e7c6a685d568",
+      "source_unchanged": true,
+      "copied_on": "2026-10-28",
+      "note": "User-provided local project code; existing flat-shell algorithm reused with attribution."
+    },
+    {
+      "source_relative_to_project": "../wenzao-workshop/src/botanical-lamp.js",
+      "adapted_module": "geometry/hexagon_lamp.js",
+      "source_sha256": "621bd6d8478fd926628dc405e4b648eed6e5ac77c030b9fa5099300f7a2d0610",
+      "source_unchanged": false,
+      "adapted_on": "2026-12-03",
+      "updated_on": "2026-12-08",
+      "note": "Hexagonal panel & botanical silhouette formulas adapted with attribution; segment-level crease/margin DFM auditing, two-gate export readiness, snapshot provenance, and generic 2D cutout DFM auditing are newly added for wenzao-agent v1.0.0."
+    }
+  ],
   "source_relative_to_project": "../wenzao-workshop/src/geometry.js",
   "snapshot": "geometry/core.js",
-  "sha256": "75e0f824d86c7cff26b74ee464d8d264a84aea75797b145250f6e7c6a685d568",
-  "source_sha256": "75e0f824d86c7cff26b74ee464d8d264a84aea75797b145250f6e7c6a685d568",
-  "source_unchanged": true,
-  "copied_on": "2026-10-28",
-  "note": "User-provided local project code; existing algorithm reused with attribution."
+  "sha256": "75e0f824d86c7cff26b74ee464d8d264a84aea75797b145250f6e7c6a685d568"
 }

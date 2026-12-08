@@ -55,8 +55,11 @@ class GeometryWorker:
     def evaluate(self, params, *, repair=False, anchor=None):
         return self._request("evaluate", {"params": params, "repair": repair, "anchor": anchor})
 
-    def evaluate_hexagon(self, params, *, repair=True, anchor=None):
-        return self._request("evaluate_hexagon", {"params": params, "repair": repair, "anchor": anchor})
+    def evaluate_hexagon(self, params, *, repair=True, anchor=None, task_version=1):
+        return self._request(
+            "evaluate_hexagon",
+            {"params": params, "repair": repair, "anchor": anchor, "task_version": task_version},
+        )
 
     def audit_polygons(self, payload):
         return self._request("audit_polygons", payload)

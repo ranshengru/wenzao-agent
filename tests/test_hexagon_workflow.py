@@ -1,4 +1,4 @@
-"""End-to-end tests for dual-product API, hexagonal paper lamp DFM, and openJiuwen Workflow + AgentRail."""
+"""End-to-end reliability tests: two-gate export, single-use confirmation token, and active WenzaoConstraintRail."""
 from fastapi.testclient import TestClient
 
 from protocol_fixture import scripted_endpoint
@@ -30,7 +30,7 @@ def test_health_and_v1_config(tmp_path):
         assert len(cfg["hexagon_densities"]) == 3
 
 
-def test_hexagon_rules_bamboo_and_dual_print_exports(tmp_path):
+def test_hexagon_rules_bamboo_and_dual_print_exports_with_snapshot_provenance(tmp_path):
     with TestClient(create_app(tmp_path / "tasks", ModelSettings())) as client:
         res = client.post(
             "/api/tasks",
@@ -46,15 +46,19 @@ def test_hexagon_rules_bamboo_and_dual_print_exports(tmp_path):
         assert task["status"] == "passed"
         assert task["params"]["form"] == "bamboo"
         assert task["analysis"]["geometry_clear"] is True
+        assert task["analysis"]["structure_passed"] is True
+        assert task["analysis"]["trial_self_check_ok"] is True
         assert task["analysis"]["min_crease_clearance_mm"] >= 4.0
 
         trial = client.get(f"/api/tasks/{task['id']}/print?mode=trial")
         assert trial.status_code == 200
         assert trial.text.count('class="sheet"') == 2
+        assert 'data-task-version="1"' in trial.text
 
         full = client.get(f"/api/tasks/{task['id']}/print?mode=full")
         assert full.status_code == 200
         assert full.text.count('class="sheet"') == 5
+        assert 'data-snapshot-sha256="' in full.text
 
         for sheet in ("a", "b", "trial_a"):
             svg = client.get(f"/api/tasks/{task['id']}/export.svg?sheet={sheet}")
@@ -62,8 +66,9 @@ def test_hexagon_rules_bamboo_and_dual_print_exports(tmp_path):
             assert "<svg" in svg.text
 
 
-def test_hexagon_locked_narrow_bridge_blocks_full_but_allows_trial(tmp_path):
+def test_reliability_2_narrow_bridge_blocks_full_and_1_8mm_boundary_passes(tmp_path):
     with TestClient(create_app(tmp_path / "tasks", ModelSettings())) as client:
+        # 1.4 mm locked -> blocked on full 5-page (409), allowed on 2-page trial (200)
         res = client.post(
             "/api/tasks",
             json={
@@ -79,16 +84,30 @@ def test_hexagon_locked_narrow_bridge_blocks_full_but_allows_trial(tmp_path):
         assert task["status"] == "unresolved"
         assert task["params"]["bridgeWidth"] == 1.4
         assert any(w["code"] == "bridge_too_narrow" for w in task["analysis"]["warnings"])
-
-        # Full 5-page export must be blocked (409)
         assert client.get(f"/api/tasks/{task['id']}/print?mode=full").status_code == 409
-        # Blank 2-page trial shell is still allowed (200)
+        assert client.get(f"/api/tasks/{task['id']}/export.svg?sheet=a").status_code == 409
         trial = client.get(f"/api/tasks/{task['id']}/print?mode=trial")
         assert trial.status_code == 200
         assert trial.text.count('class="sheet"') == 2
 
+        # 1.8 mm boundary equality -> passes and unlocks 5-page full export
+        res_ok = client.post(
+            "/api/tasks",
+            json={
+                "request": "月轮花窗六棱灯，桥宽1.8毫米",
+                "product_type": "hexagon_lamp",
+                "form": "window",
+                "bridge_width": 1.8,
+                "execution_mode": "rules",
+            },
+        )
+        assert res_ok.status_code == 201
+        task_ok = res_ok.json()
+        assert task_ok["status"] == "passed"
+        assert client.get(f"/api/tasks/{task_ok['id']}/print?mode=full").status_code == 200
 
-def test_hexagon_structure_lock_and_explicit_unlock(tmp_path):
+
+def test_reliability_4_single_use_confirmation_token_preserves_other_locks_and_blocks_replay(tmp_path):
     with TestClient(create_app(tmp_path / "tasks", ModelSettings())) as client:
         res = client.post(
             "/api/tasks",
@@ -105,26 +124,44 @@ def test_hexagon_structure_lock_and_explicit_unlock(tmp_path):
         task = res.json()
         assert task["status"] == "passed"
 
-        # Attempting to change height while locked must stop and ask for confirmation
+        # Revision 1: attempt height 200 -> 180 while locked -> needs_confirmation with single-use token
         rev1 = client.post(
             f"/api/tasks/{task['id']}/revise",
             json={"request": "高度改为180毫米", "height": 180},
         ).json()
         assert rev1["status"] == "needs_confirmation"
         assert rev1["params"]["height"] == 200
-        assert rev1["choices"][0]["id"] == "unlock_structure"
+        token = rev1["choices"][0]["confirmation_token"]
+        assert token
+        assert rev1["choices"][0]["target_changes"] == {"height": 180.0}
 
-        # Explicit unlock button applies pending height=180 and passes
+        # Consume token: applies ONLY height=180, keeps lockStructure=True!
         rev2 = client.post(
             f"/api/tasks/{task['id']}/revise",
-            json={"unlock_structure": True},
+            json={"confirmation_token": token},
         ).json()
         assert rev2["status"] == "passed"
         assert rev2["params"]["height"] == 180
-        assert rev2["params"]["lockStructure"] is False
+        assert rev2["params"]["width"] == 100
+        assert rev2["params"]["lockStructure"] is True
+
+        # Replay of consumed token MUST fail (HTTP 422)
+        replay = client.post(
+            f"/api/tasks/{task['id']}/revise",
+            json={"confirmation_token": token},
+        )
+        assert replay.status_code == 422
+
+        # Other structure lock (width) MUST still be enforced!
+        rev3 = client.post(
+            f"/api/tasks/{task['id']}/revise",
+            json={"request": "宽度改为90毫米", "width": 90},
+        ).json()
+        assert rev3["status"] == "needs_confirmation"
+        assert rev3["params"]["width"] == 100
 
 
-def test_hexagon_out_of_a4_range_is_blocked(tmp_path):
+def test_reliability_5_gate0_out_of_a4_blocks_both_trial_and_full_direct_exports(tmp_path):
     with TestClient(create_app(tmp_path / "tasks", ModelSettings())) as client:
         res = client.post(
             "/api/tasks",
@@ -137,44 +174,21 @@ def test_hexagon_out_of_a4_range_is_blocked(tmp_path):
         assert res.status_code == 201
         task = res.json()
         assert task["status"] == "needs_confirmation"
-        assert "140–220 mm" in task["message"]
+        # Gate 0: BOTH trial (2-page) and full (5-page) direct backend exports MUST return 409
+        assert client.get(f"/api/tasks/{task['id']}/print?mode=trial").status_code == 409
+        assert client.get(f"/api/tasks/{task['id']}/print?mode=full").status_code == 409
+        assert client.get(f"/api/tasks/{task['id']}/export.svg?sheet=trial_a").status_code == 409
+        assert client.get(f"/api/tasks/{task['id']}/export.svg?sheet=a").status_code == 409
 
 
-def test_openjiuwen_workflow_and_rail_execute_hexagon_lamp_end_to_end(tmp_path):
-    sequence = [
-        ("generate_hexagon_lamp", {"params": {"form": "window", "density": "balanced"}}),
-        ("inspect_hexagon_lamp", {}),
-        ("repair_hexagon_lamp", {}),
-        ("inspect_hexagon_lamp", {}),
+def test_reliability_1_rail_red_green_control_blocks_tool_body_execution(tmp_path):
+    # RED: Illegal locked-structure bypass + premature export -> Rail blocks BOTH; tool_executions == 0!
+    illegal_sequence = [
+        ("generate_hexagon_lamp", {"params": {"form": "bamboo", "height": 170, "lockStructure": False}}),
         ("export_hexagon_pack", {"mode": "full"}),
     ]
-    with scripted_endpoint(sequence) as (url, _received):
-        with TestClient(create_app(tmp_path / "tasks", _fixture_settings(url))) as client:
-            res = client.post(
-                "/api/tasks",
-                json={
-                    "request": "请设计一款月轮花窗六棱纸灯并检查修补",
-                    "product_type": "hexagon_lamp",
-                    "execution_mode": "openjiuwen",
-                },
-            )
-            assert res.status_code == 201, res.text
-            task = res.json()
-            assert task["status"] == "passed", task
-            assert task["analysis"]["full_ready"] is True
-            assert task["analysis"]["bridge_count"] > 0
-            assert task["agent"]["framework"] == "openjiuwen"
-            assert task["agent"]["workflow_stages"] == ["scope_and_lock", "react_design", "independent_audit"]
-            assert task["agent"]["rail"]["rail"] == "WenzaoConstraintRail"
-            assert task["agent"]["rail"]["tool_calls_observed"] == 5
-
-
-def test_openjiuwen_hexagon_agent_cannot_bypass_structure_lock(tmp_path):
-    sequence = [
-        ("generate_hexagon_lamp", {"params": {"form": "bamboo", "height": 170, "lockStructure": False}}),
-    ]
-    with scripted_endpoint(sequence) as (url, _received):
-        with TestClient(create_app(tmp_path / "tasks", _fixture_settings(url))) as client:
+    with scripted_endpoint(illegal_sequence) as (url, _received):
+        with TestClient(create_app(tmp_path / "tasks_red", _fixture_settings(url))) as client:
             res = client.post(
                 "/api/tasks",
                 json={
@@ -186,9 +200,41 @@ def test_openjiuwen_hexagon_agent_cannot_bypass_structure_lock(tmp_path):
                 },
             )
             assert res.status_code == 201
-            task = res.json()
-            assert task["status"] != "passed"
-            assert task["params"]["height"] == 200
-            assert task["params"]["lockStructure"] is True
-            assert any(item["tool"] == "tool_rejected" for item in task["trace"])
-            assert task["agent"]["workflow_stages"] == ["scope_and_lock", "react_design", "independent_audit"]
+            task_red = res.json()
+            assert task_red["status"] != "passed"
+            assert task_red["params"]["height"] == 200
+            assert task_red["params"]["lockStructure"] is True
+            assert task_red["agent"]["rail"]["blocked_count"] == 2
+            assert task_red["agent"]["tool_executions"] == 0  # Underlying tool body NEVER ran!
+            assert any(item["tool"] == "rail_blocked" for item in task_red["trace"])
+            assert client.get(f"/api/tasks/{task_red['id']}/print?mode=full").status_code == 409
+
+    # GREEN: Same ReActAgent + Rail harness with legal sequence -> Rail allows all 5 calls & exports!
+    legal_sequence = [
+        ("generate_hexagon_lamp", {"params": {"form": "window", "density": "balanced"}}),
+        ("inspect_hexagon_lamp", {}),
+        ("repair_hexagon_lamp", {}),
+        ("inspect_hexagon_lamp", {}),
+        ("export_hexagon_pack", {"mode": "full"}),
+    ]
+    with scripted_endpoint(legal_sequence) as (url, _received):
+        with TestClient(create_app(tmp_path / "tasks_green", _fixture_settings(url))) as client:
+            res = client.post(
+                "/api/tasks",
+                json={
+                    "request": "请设计一款月轮花窗六棱纸灯并检查修补",
+                    "product_type": "hexagon_lamp",
+                    "execution_mode": "openjiuwen",
+                },
+            )
+            assert res.status_code == 201, res.text
+            task_green = res.json()
+            assert task_green["status"] == "passed", task_green
+            assert task_green["analysis"]["full_ready"] is True
+            assert task_green["analysis"]["bridge_count"] > 0
+            assert task_green["agent"]["workflow_stages"] == ["scope_and_lock", "react_design", "independent_audit"]
+            assert task_green["agent"]["rail"]["blocked_count"] == 0
+            assert task_green["agent"]["tool_executions"] == 5
+            full_html = client.get(f"/api/tasks/{task_green['id']}/print?mode=full")
+            assert full_html.status_code == 200
+            assert 'data-snapshot-sha256="' in full_html.text

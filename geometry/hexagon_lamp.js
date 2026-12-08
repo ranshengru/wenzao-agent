@@ -305,26 +305,41 @@ function makeBotanicalArt(width, height, params, index, repair) {
   return {holes, retained, bridges: [], bridgeCount: 0};
 }
 
-function measureClearances(holes, flatWidth, height, folds) {
+const EPS = 1e-6;
+
+function measureClearances(holes, flatWidth, height, folds, bridges = []) {
   let minCrease = Infinity;
   let minMarginX = Infinity;
   let minMarginY = Infinity;
   let nestedIslands = 0;
-  for (const poly of holes || []) {
-    if (poly.length > 1) nestedIslands += poly.length - 1;
-    for (const ring of poly) {
-      for (const [x, y] of ring) {
-        for (const fold of folds) {
-          const d = Math.abs(x - fold);
-          if (d < minCrease) minCrease = d;
+
+  const inspectPolys = (polys, countNested) => {
+    for (const poly of polys || []) {
+      if (countNested && poly.length > 1) nestedIslands += poly.length - 1;
+      for (const ring of poly) {
+        for (let idx = 0; idx < ring.length; idx++) {
+          const [x1, y1] = ring[idx];
+          const [x2, y2] = ring[(idx + 1) % ring.length];
+          for (const fold of folds) {
+            if ((x1 - fold) * (x2 - fold) <= 0) {
+              minCrease = 0;
+            } else {
+              const d = Math.min(Math.abs(x1 - fold), Math.abs(x2 - fold));
+              if (d < minCrease) minCrease = d;
+            }
+          }
+          const mx = Math.min(x1, flatWidth - x1, x2, flatWidth - x2);
+          const my = Math.min(y1, height - y1, y2, height - y2);
+          if (mx < minMarginX) minMarginX = mx;
+          if (my < minMarginY) minMarginY = my;
         }
-        const mx = Math.min(x, flatWidth - x);
-        const my = Math.min(y, height - y);
-        if (mx < minMarginX) minMarginX = mx;
-        if (my < minMarginY) minMarginY = my;
       }
     }
-  }
+  };
+
+  inspectPolys(holes, true);
+  inspectPolys(bridges, false);
+
   return {
     min_crease_clearance_mm: Number.isFinite(minCrease) ? rnd(minCrease) : null,
     min_seam_margin_mm: Number.isFinite(minMarginX) ? rnd(minMarginX) : null,
@@ -494,7 +509,7 @@ export function hexagonGuideSheetSVG(d) {
   );
 }
 
-export function hexagonPrintDocument(d, {mode = 'full'} = {}) {
+export function hexagonPrintDocument(d, {mode = 'full', snapshotSha256 = '', taskVersion = 1} = {}) {
   if (!['full', 'trial'].includes(mode)) throw new Error('未知打印范围');
   const trial = mode === 'trial';
   const count = trial ? d.trialPageCount : d.printPageCount;
@@ -506,15 +521,16 @@ export function hexagonPrintDocument(d, {mode = 'full'} = {}) {
     );
   }
   const densityName = HEX_DENSITIES.find((p) => p.id === d.params.density)?.name || d.params.density;
+  const shaNote = snapshotSha256 ? ` · 快照指纹 ${snapshotSha256.slice(0, 16)} · 版本 v${taskVersion}` : '';
   return `<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<title>纹造智作-六棱${d.form.name}-${d.height}mm-${trial ? `先试折${count}页` : `完整${count}页纸样`}</title>` +
     `<style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;background:#e8e5dc;color:#304b37;font:16px/1.8 system-ui,sans-serif}` +
     `.instructions{max-width:850px;margin:28px auto;padding:24px;background:#fffdf8}.sheet{width:210mm;height:297mm;margin:12px auto;background:white;break-after:page}` +
     `.sheet:last-of-type{break-after:auto}.sheet svg{display:block;width:210mm;height:297mm}button{padding:11px 22px;background:#33523a;color:white;border:0;cursor:pointer}` +
     `@media print{body{background:white}.instructions{display:none}.sheet{margin:0}}</style>` +
-    `<body data-print-mode="${mode}" data-lamp-shape="hexagon" data-lamp-form="${d.params.form}" data-lamp-height="${d.height}" data-lamp-width="${rnd(d.width)}">` +
+    `<body data-print-mode="${mode}" data-lamp-shape="hexagon" data-lamp-form="${d.params.form}" data-lamp-height="${d.height}" data-lamp-width="${rnd(d.width)}" data-snapshot-sha256="${snapshotSha256}" data-task-version="${taskVersion}">` +
     `<section class="instructions"><h1>六棱纸灯 · ${d.form.name} · ${trial ? '先试折（2 页无镂空外壳）' : '完整版（5 页全套纸样）'}</h1>` +
-    `<p>规格：高 ${d.height} mm × 对角宽 ${rnd(d.width)} mm（每面宽 ${rnd(d.faceWidth)} mm）· 疏密：${densityName} · 图案比例 ${Math.round(d.params.motifScale * 100)}% · 折线避让 ≥ ${d.params.creaseClearance} mm。</p>` +
+    `<p>规格：高 ${d.height} mm × 对角宽 ${rnd(d.width)} mm（每面宽 ${rnd(d.faceWidth)} mm）· 疏密：${densityName} · 图案比例 ${Math.round(d.params.motifScale * 100)}% · 折线避让 ≥ ${d.params.creaseClearance} mm${shaNote}。</p>` +
     `<p>${trial ? '试折版仅打印 2 页无镂空外壳，先验证折线 F1/F2 与接缝 J1/J2 闭合顺序。' : '完整版含 2 页外壳、2 页 L-A/L-B 透光内衬与 1 页桌面六边形定位图。'}</p>` +
     `<button type="button" onclick="window.print()">打印 ${count} 页 / 另存 PDF</button>` +
     `<p>请选择 A4、100% 原尺寸并关闭“适应页面”，打印后先核对底部 100 mm 校准线。</p></section>` +
@@ -571,7 +587,7 @@ export function evaluateHexagon(payload = {}) {
 
   for (const panel of design.panels) {
     const extraComponents = Math.max(0, panel.retained.length - 1);
-    const m = measureClearances(panel.holes, design.flatWidth, design.height, design.folds);
+    const m = measureClearances(panel.holes, design.flatWidth, design.height, design.folds, panel.bridges);
     totalIslands += Math.max(extraComponents, m.nested_islands);
     if (m.min_crease_clearance_mm !== null && m.min_crease_clearance_mm < minCrease) minCrease = m.min_crease_clearance_mm;
     if (m.min_seam_margin_mm !== null && m.min_seam_margin_mm < minSeam) minSeam = m.min_seam_margin_mm;
@@ -579,23 +595,32 @@ export function evaluateHexagon(payload = {}) {
     totalSheetArea += design.flatWidth * design.height;
   }
 
-  let a4Fit = true;
+  let trialA4Fit = true;
   for (const page of design.pages) {
     for (const p of page) {
       for (const [x, y] of design.cutOutline) {
         const px = x + p.x, py = y + p.y;
-        if (px < 12 - 1e-6 || px > 198 + 1e-6 || py < 30 - 1e-6 || py > 276 + 1e-6) a4Fit = false;
+        if (px < 12 - EPS || px > 198 + EPS || py < 30 - EPS || py > 276 + EPS) trialA4Fit = false;
       }
     }
   }
+  let linerA4Fit = true;
   for (const page of design.linerPages) {
     for (const p of page) {
       for (const [x, y] of p.points) {
         const px = x + p.x, py = y + p.y;
-        if (px < 12 - 1e-6 || px > 198 + 1e-6 || py < 30 - 1e-6 || py > 276 + 1e-6) a4Fit = false;
+        if (px < 12 - EPS || px > 198 + EPS || py < 30 - EPS || py > 276 + EPS) linerA4Fit = false;
       }
     }
   }
+  const a4Fit = trialA4Fit && linerA4Fit;
+  const seamsPaired = design.panels.length === 2
+    && design.panels[0].right === design.panels[1].left
+    && design.panels[1].right === design.panels[0].left
+    && design.glueTabWidth === 10;
+  const foldsValid = design.folds.length === 2
+    && Math.abs(design.folds[0] - design.faceWidth) < EPS
+    && Math.abs(design.folds[1] - design.faceWidth * 2) < EPS;
 
   const structureSpec = {
     structure: 'hexagon',
@@ -642,12 +667,20 @@ export function evaluateHexagon(payload = {}) {
       detail: '两侧 14 mm 区域用于 J1/J2 胶舌粘合与内衬定位，不得被镂空切口侵入。',
     });
   }
-  if (params.form === 'window' && repair && params.bridgeWidth < 1.8) {
+  if (params.form === 'window' && repair && params.bridgeWidth < 1.8 - EPS) {
     warnings.push({
       code: 'bridge_too_narrow',
       type: 'warning',
       title: `花窗连接桥宽 ${params.bridgeWidth} mm 偏窄`,
-      detail: '低于 1.8 mm 在普通 120–180g 卡纸手工裁切时易断裂，建议调至 2.2–3.0 mm 或确认接受细桥。',
+      detail: '低于 1.8 mm（含 1.8 mm 为合格线）在普通 120–180 g 卡纸手工裁切时易断裂，建议调至 2.2–3.0 mm。',
+    });
+  }
+  if (!seamsPaired || !foldsValid) {
+    warnings.push({
+      code: 'structure_geometry_invalid',
+      type: 'danger',
+      title: '折线或接缝配对校验未通过',
+      detail: 'F1/F2 折线或 J1/J2 10 mm 胶舌未通过配对校验，2 页试折版与 5 页完整版均不可导出。',
     });
   }
   if (!a4Fit) {
@@ -660,8 +693,10 @@ export function evaluateHexagon(payload = {}) {
   }
 
   const cutRatio = totalSheetArea > 0 ? rnd(totalCutArea / totalSheetArea) : 0;
-  const geometryClear = totalIslands === 0 && a4Fit && warnings.length === 0;
-  const trialClear = a4Fit && (!params.lockStructure || structureUnchanged);
+  const structurePassed = a4Fit && seamsPaired && foldsValid && (!params.lockStructure || structureUnchanged);
+  const trialSelfCheckOk = trialA4Fit && seamsPaired && foldsValid;
+  const trialClear = structurePassed && trialSelfCheckOk;
+  const geometryClear = structurePassed && totalIslands === 0 && warnings.length === 0;
 
   const analysis = {
     structure: 'hexagon',
@@ -671,6 +706,8 @@ export function evaluateHexagon(payload = {}) {
     warnings,
     protected_unchanged: structureUnchanged,
     structure_unchanged: structureUnchanged,
+    structure_passed: structurePassed,
+    trial_self_check_ok: trialSelfCheckOk,
     min_crease_clearance_mm: Number.isFinite(minCrease) ? rnd(minCrease) : null,
     min_seam_margin_mm: Number.isFinite(minSeam) ? rnd(minSeam) : null,
     a4_fit: a4Fit,
@@ -690,6 +727,7 @@ export function evaluateHexagon(payload = {}) {
     panels: design.panels.map((p) => ({id: p.id, retained: p.retained})),
   };
   const sha = createHash('sha256').update(JSON.stringify(geometryPayload)).digest('hex');
+  const taskVersion = Number(payload.task_version || 1);
 
   return {
     product_type: 'hexagon_lamp',
@@ -702,8 +740,8 @@ export function evaluateHexagon(payload = {}) {
     sheet_a_svg: hexagonSheetSVG(design, 0, {cutouts: true}),
     sheet_b_svg: hexagonSheetSVG(design, 1, {cutouts: true}),
     trial_sheet_a_svg: hexagonSheetSVG(design, 0, {cutouts: false}),
-    trial_print_html: hexagonPrintDocument(design, {mode: 'trial'}),
-    full_print_html: hexagonPrintDocument(design, {mode: 'full'}),
+    trial_print_html: hexagonPrintDocument(design, {mode: 'trial', snapshotSha256: sha, taskVersion}),
+    full_print_html: hexagonPrintDocument(design, {mode: 'full', snapshotSha256: sha, taskVersion}),
   };
 }
 
@@ -747,17 +785,27 @@ export function audit2DCutoutDFM(payload = {}) {
   for (const poly of holes) {
     if (poly.length > 1) nestedIslands += poly.length - 1;
     for (const ring of poly) {
-      for (const [x, y] of ring) {
-        if (x < 0 || x > sheetWidth || y < 0 || y > sheetHeight) outOfBounds = true;
-        const m = Math.min(x, sheetWidth - x, y, sheetHeight - y);
+      for (let idx = 0; idx < ring.length; idx++) {
+        const [x1, y1] = ring[idx];
+        const [x2, y2] = ring[(idx + 1) % ring.length];
+        if (x1 < 0 || x1 > sheetWidth || y1 < 0 || y1 > sheetHeight) outOfBounds = true;
+        const m = Math.min(x1, sheetWidth - x1, y1, sheetHeight - y1, x2, sheetWidth - x2, y2, sheetHeight - y2);
         if (m < minMarginFound) minMarginFound = m;
         for (const fx of foldLinesX) {
-          const d = Math.abs(x - fx);
-          if (d < minCrease) minCrease = d;
+          if ((x1 - fx) * (x2 - fx) <= 0) {
+            minCrease = 0;
+          } else {
+            const d = Math.min(Math.abs(x1 - fx), Math.abs(x2 - fx));
+            if (d < minCrease) minCrease = d;
+          }
         }
         for (const fy of foldLinesY) {
-          const d = Math.abs(y - fy);
-          if (d < minCrease) minCrease = d;
+          if ((y1 - fy) * (y2 - fy) <= 0) {
+            minCrease = 0;
+          } else {
+            const d = Math.min(Math.abs(y1 - fy), Math.abs(y2 - fy));
+            if (d < minCrease) minCrease = d;
+          }
         }
       }
     }

@@ -265,8 +265,9 @@ class AgentEngine(Engine):
             "verified_live_model": False,
             "protocol_fixture": self.settings.fixture,
             "tool_calls": 0,
+            "tool_executions": 0,
             "workflow_stages": [],
-            "rail": {"rail": "WenzaoConstraintRail", "events_count": 0, "tool_calls_observed": 0, "blocked_flags": 0},
+            "rail": {"rail": "WenzaoConstraintRail", "events_count": 0, "tool_calls_observed": 0, "tool_calls_allowed": 0, "blocked_count": 0, "blocked_tools": []},
             "mcp_server": "paper-craft-dfm-mcp",
         }
         if issue:
@@ -296,6 +297,7 @@ class AgentEngine(Engine):
             task["choices"] = []
             self._trace(task, "agent_error", "Agent调用失败或超时；异常详情未写入公开任务记录。")
         task["agent"]["tool_calls"] = min(context.calls, context.max_calls)
+        task["agent"]["tool_executions"] = context.tool_executions
         task["agent"]["duration_s"] = round(time.monotonic() - started, 3)
 
     def _run_hexagon(self, task, params, issue):
@@ -320,8 +322,9 @@ class AgentEngine(Engine):
             "verified_live_model": False,
             "protocol_fixture": self.settings.fixture,
             "tool_calls": 0,
+            "tool_executions": 0,
             "workflow_stages": [],
-            "rail": {"rail": "WenzaoConstraintRail", "events_count": 0, "tool_calls_observed": 0, "blocked_flags": 0},
+            "rail": {"rail": "WenzaoConstraintRail", "events_count": 0, "tool_calls_observed": 0, "tool_calls_allowed": 0, "blocked_count": 0, "blocked_tools": []},
             "mcp_server": "paper-craft-dfm-mcp",
         }
         if issue:
@@ -329,14 +332,37 @@ class AgentEngine(Engine):
             self._trace(task, "validate_constraints", f"执行前检查发现需求超出支持范围：{issue}")
             return
         if params["lockStructure"] and not initial["analysis"]["structure_unchanged"]:
-            task["_pending_params"] = params
+            anchor = task["_anchor"]
+            target_changes = {}
+            if abs(float(params["height"]) - float(anchor["height"])) > 1e-6:
+                target_changes["height"] = params["height"]
+            if abs(float(params["width"]) - float(anchor["width"])) > 1e-6:
+                target_changes["width"] = params["width"]
+            token = uuid.uuid4().hex[:16]
+            task["_pending_confirmation"] = {
+                "token": token,
+                "task_id": task["id"],
+                "baseline_version": task["version"],
+                "target_changes": target_changes,
+                "consumed": False,
+            }
             if task["_history"]:
                 self._accept(task, task["_history"][-1]["result"])
+            change_desc = "、".join(
+                f"{'高度' if k == 'height' else '对角宽'} {anchor[k]:g}→{v:g} mm"
+                for k, v in target_changes.items()
+            )
             task["status"] = "needs_confirmation"
-            task["message"] = "修改会改变已锁定的六棱灯身尺寸（F1/F2 折线与 J1/J2 胶舌），已保留上一版；请明确确认是否解锁结构。"
-            task["choices"] = [{"id": "unlock_structure", "label": "允许调整灯身结构尺寸并重新检查"}]
+            task["message"] = f"修改涉及已锁定的灯身结构（{change_desc}），已保留上一版；确认仅批准本次指定改动，其余锁继续生效。"
+            task["choices"] = [{
+                "id": "unlock_structure",
+                "label": f"确认仅应用本次结构改动（{change_desc}）并重新检查",
+                "confirmation_token": token,
+                "baseline_version": task["version"],
+                "target_changes": target_changes,
+            }]
             return
-        task.pop("_pending_params", None)
+        task.pop("_pending_confirmation", None)
         context = HexagonToolSession(self, task, params)
         started = time.monotonic()
         try:
@@ -351,6 +377,7 @@ class AgentEngine(Engine):
             task["choices"] = []
             self._trace(task, "agent_error", "Agent调用失败或超时；异常详情未写入公开任务记录。")
         task["agent"]["tool_calls"] = min(context.calls, context.max_calls)
+        task["agent"]["tool_executions"] = context.tool_executions
         task["agent"]["duration_s"] = round(time.monotonic() - started, 3)
 
     def create(self, payload):
@@ -429,11 +456,47 @@ class AgentEngine(Engine):
             params = dict(task["params"])
             if product_type == "hexagon_lamp":
                 changes = explicit_hexagon_params(payload)
-                if payload.get("unlock_structure"):
-                    params = dict(task.pop("_pending_params", params))
-                    changes["lockStructure"] = False
+                provided_token = payload.get("confirmation_token")
+                pending = task.get("_pending_confirmation")
+                consumed_tokens = task.setdefault("_consumed_tokens", [])
+                if provided_token:
+                    if provided_token in consumed_tokens:
+                        raise ValueError("该确认令牌已被消费，不能重复使用。")
+                    if (
+                        not pending
+                        or pending.get("token") != provided_token
+                        or pending.get("task_id") != task_id
+                        or pending.get("baseline_version") != task["version"]
+                        or pending.get("consumed")
+                    ):
+                        raise ValueError("确认令牌与当前任务或版本不匹配，旧版本确认不能批准新版。")
+                    approved = dict(pending["target_changes"])
+                    pending["consumed"] = True
+                    consumed_tokens.append(provided_token)
+                    task.pop("_pending_confirmation", None)
+                    params.update(approved)
+                    changes.update(approved)
+                    if task.get("_anchor"):
+                        for k, v in approved.items():
+                            task["_anchor"][k] = v
+                    params["lockStructure"] = True
+                elif payload.get("unlock_structure"):
+                    if not pending or pending.get("consumed") or pending.get("baseline_version") != task["version"]:
+                        raise ValueError("当前版本没有待确认的结构改动，或旧确认已失效。")
+                    approved = dict(pending["target_changes"])
+                    pending["consumed"] = True
+                    consumed_tokens.append(pending["token"])
+                    task.pop("_pending_confirmation", None)
+                    params.update(approved)
+                    changes.update(approved)
+                    if task.get("_anchor"):
+                        for k, v in approved.items():
+                            task["_anchor"][k] = v
+                    params["lockStructure"] = True
                 elif params.get("lockStructure") and changes.get("lockStructure") is False:
                     changes["lockStructure"] = True
+                else:
+                    task.pop("_pending_confirmation", None)
                 params.update(changes)
                 task["_locked"] = sorted(set(task["_locked"]) | set(changes))
                 issue = hexagon_scope_issue(

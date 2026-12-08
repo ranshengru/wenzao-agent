@@ -45,7 +45,9 @@ def test_model_cannot_change_explicit_locked_width(tmp_path):
     task,_=invoke(tmp_path,[("generate_design",{"params":{"pattern":"flower","bridgeWidth":1.2}})],"团花，桥宽3.2毫米")
     assert task["status"]!="passed"
     assert task["params"]["bridgeWidth"]==3.2
-    assert any(item["tool"]=="tool_rejected" for item in task["trace"])
+    assert task["agent"]["rail"]["blocked_count"]>=1
+    assert task["agent"]["tool_executions"]==0
+    assert any(item["tool"]=="rail_blocked" for item in task["trace"])
 
 
 def test_agent_keeps_protection_and_asks_for_human_confirmation(tmp_path):
@@ -72,7 +74,8 @@ def test_confirmation_prevents_further_model_changes(tmp_path):
     task,_=invoke(tmp_path,sequence)
     assert task["status"]=="needs_confirmation"
     assert task["analysis"]["bridge_count"]==0
-    assert any(item["tool"]=="tool_rejected" and "等待用户确认" in item["summary"] for item in task["trace"])
+    assert task["agent"]["rail"]["blocked_count"]>=1
+    assert any(item["tool"]=="rail_blocked" and "等待用户确认" in item["summary"] for item in task["trace"])
 
 
 def test_model_cannot_reopen_confirmation_after_independent_valid_delivery(tmp_path):

@@ -188,24 +188,52 @@ class HexagonRulesEngine:
 
         # Step 1: initial candidate (for window, inspect unrepaired first to demonstrate real island repair)
         start_repaired = params["form"] != "window"
-        base = self.worker.evaluate_hexagon(params, repair=start_repaired, anchor=task.get("_anchor"))
+        base = self.worker.evaluate_hexagon(
+            params,
+            repair=start_repaired,
+            anchor=task.get("_anchor"),
+            task_version=task["version"],
+        )
         if task.get("_anchor") is None:
             task["_anchor"] = base["structure_anchor"]
         self._trace(task, "generate_hexagon_lamp", f"生成六棱纸灯候选（纹样：{params['form']}，高 {params['height']:g}×宽 {params['width']:g} mm）。")
 
         if params["lockStructure"] and not base["analysis"]["structure_unchanged"]:
-            task["_pending_params"] = params
+            anchor = task["_anchor"]
+            target_changes = {}
+            if abs(float(params["height"]) - float(anchor["height"])) > 1e-6:
+                target_changes["height"] = params["height"]
+            if abs(float(params["width"]) - float(anchor["width"])) > 1e-6:
+                target_changes["width"] = params["width"]
+            token = uuid.uuid4().hex[:16]
+            task["_pending_confirmation"] = {
+                "token": token,
+                "task_id": task["id"],
+                "baseline_version": task["version"],
+                "target_changes": target_changes,
+                "consumed": False,
+            }
             if task["_history"]:
                 self._accept(task, task["_history"][-1]["result"])
             else:
                 self._accept(task, base)
             self._trace(task, "inspect_hexagon_lamp", "候选改变了已锁定的六棱灯身尺寸（F1/F2 折线与 J1/J2 胶舌锚点），未采用。")
+            change_desc = "、".join(
+                f"{'高度' if k == 'height' else '对角宽'} {anchor[k]:g}→{v:g} mm"
+                for k, v in target_changes.items()
+            )
             task["status"] = "needs_confirmation"
-            task["message"] = "本次调整会改变已锁定的六棱灯身结构尺寸。已保留上一版，请明确确认是否允许解锁结构。"
-            task["choices"] = [{"id": "unlock_structure", "label": "允许调整灯身结构尺寸并重新检查"}]
+            task["message"] = f"本次调整涉及已锁定的灯身结构（{change_desc}）。已保留上一版；确认仅批准本次指定改动，其余锁继续生效。"
+            task["choices"] = [{
+                "id": "unlock_structure",
+                "label": f"确认仅应用本次结构改动（{change_desc}）并重新检查",
+                "confirmation_token": token,
+                "baseline_version": task["version"],
+                "target_changes": target_changes,
+            }]
             return
 
-        task.pop("_pending_params", None)
+        task.pop("_pending_confirmation", None)
         self._accept(task, base)
         self._trace(
             task,
@@ -263,6 +291,7 @@ class HexagonRulesEngine:
             "_anchor": None,
             "_locked": list(requested),
             "_history": [],
+            "_consumed_tokens": [],
         }
         self._trace(task, "parse_request", "使用本地六棱规则基线解析需求；未调用大模型。", recognized=requested)
         issue = hexagon_scope_issue(
@@ -291,11 +320,51 @@ class HexagonRulesEngine:
             })
             params = dict(task["params"])
             changes = explicit_hexagon_params(payload)
-            if payload.get("unlock_structure"):
-                params = dict(task.pop("_pending_params", params))
-                changes["lockStructure"] = False
+            provided_token = payload.get("confirmation_token")
+            pending = task.get("_pending_confirmation")
+            consumed_tokens = task.setdefault("_consumed_tokens", [])
+
+            if provided_token:
+                if provided_token in consumed_tokens:
+                    raise ValueError("该确认令牌已被消费，不能重复使用。")
+                if (
+                    not pending
+                    or pending.get("token") != provided_token
+                    or pending.get("task_id") != task_id
+                    or pending.get("baseline_version") != task["version"]
+                    or pending.get("consumed")
+                ):
+                    raise ValueError("确认令牌与当前任务或版本不匹配，旧版本确认不能批准新版。")
+                approved = dict(pending["target_changes"])
+                pending["consumed"] = True
+                consumed_tokens.append(provided_token)
+                task.pop("_pending_confirmation", None)
+                # Apply ONLY approved structure changes, update anchor, keep lockStructure=True!
+                params.update(approved)
+                changes.update(approved)
+                if task.get("_anchor"):
+                    for k, v in approved.items():
+                        task["_anchor"][k] = v
+                params["lockStructure"] = True
+            elif payload.get("unlock_structure"):
+                if not pending or pending.get("consumed") or pending.get("baseline_version") != task["version"]:
+                    raise ValueError("当前版本没有待确认的结构改动，或旧确认已失效。")
+                approved = dict(pending["target_changes"])
+                pending["consumed"] = True
+                consumed_tokens.append(pending["token"])
+                task.pop("_pending_confirmation", None)
+                params.update(approved)
+                changes.update(approved)
+                if task.get("_anchor"):
+                    for k, v in approved.items():
+                        task["_anchor"][k] = v
+                params["lockStructure"] = True
             elif params.get("lockStructure") and changes.get("lockStructure") is False:
                 changes["lockStructure"] = True  # Requires explicit button confirmation.
+            else:
+                # Any unrelated revision invalidates prior pending confirmation
+                task.pop("_pending_confirmation", None)
+
             params.update(changes)
             task["_locked"] = sorted(set(task["_locked"]) | set(changes))
             task["version"] += 1
@@ -317,16 +386,21 @@ class HexagonRulesEngine:
     def verified_export(self, task_id: str, *, mode: str = "full"):
         with self.store.lock:
             task = self.store.load(task_id)
+            if task.get("_scope_issue"):
+                raise ValueError("当前任务存在未解决的范围或结构冲突，2 页试折版与 5 页完整版均不可导出。")
             result = self.worker.evaluate_hexagon(
                 task["params"],
                 repair=task["_result"]["repaired"],
                 anchor=task.get("_anchor"),
+                task_version=task["version"],
             )
             if result["geometry_sha256"] != task["_result"]["geometry_sha256"]:
                 raise ValueError("当前几何与保存版本不一致，请重新检查后导出。")
+            if not result["analysis"]["structure_passed"]:
+                raise ValueError("结构校验未通过（A4 边界/折线接缝/结构锁），两版纸样均不可导出。")
             if mode == "trial":
                 if not result["analysis"]["trial_ready"]:
-                    raise ValueError("当前六棱结构未通过 A4/结构锁定检查，暂不可导出 2 页试折版。")
+                    raise ValueError("2 页试折版自身复检未通过，暂不可导出试折版。")
                 return task, result
             if task["status"] != "passed" or not result["analysis"]["full_ready"]:
                 raise ValueError("当前六棱纸灯尚未通过完整几何检查，不可导出 5 页完整版；可先导出 2 页空白试折版。")

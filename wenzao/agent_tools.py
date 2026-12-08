@@ -11,6 +11,7 @@ class ToolSession:
         self.engine, self.task = engine, task
         self.expected = deepcopy(expected_params)
         self.calls = 0
+        self.tool_executions = 0
         self.generated = False
         self.inspected_hash = None
         self.confirmation = None
@@ -18,6 +19,7 @@ class ToolSession:
 
     def _call(self, name):
         self.calls += 1
+        self.tool_executions += 1
         if self.calls > self.max_calls:
             raise ValueError("已达到12次工具调用上限；请结束当前任务。")
         if self.confirmation and name in {"generate_design", "revise_parameters", "repair_design", "export_project"}:
@@ -141,6 +143,7 @@ class HexagonToolSession:
         self.task = task
         self.expected = deepcopy(expected_params)
         self.calls = 0
+        self.tool_executions = 0
         self.generated = False
         self.inspected_hash = None
         self.confirmation = None
@@ -148,6 +151,7 @@ class HexagonToolSession:
 
     def _call(self, name):
         self.calls += 1
+        self.tool_executions += 1
         if self.calls > self.max_calls:
             raise ValueError("已达到 12 次工具调用上限；请结束当前任务。")
         if self.confirmation and name in {

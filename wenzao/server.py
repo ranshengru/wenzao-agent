@@ -54,6 +54,7 @@ class ReviseTask(BaseModel):
     request: str | None = Field(default=None, min_length=1, max_length=2000)
     unlock_protection: StrictBool = False
     unlock_structure: StrictBool = False
+    confirmation_token: str | None = Field(default=None, min_length=4, max_length=64)
     pattern: Literal["flower", "cloud", "mountain"] | None = None
     protect: StrictBool | None = None
     bridge_width: float | None = Field(default=None, ge=1.2, le=4.2)
@@ -75,6 +76,7 @@ class ReviseTask(BaseModel):
             self.request,
             self.unlock_protection,
             self.unlock_structure,
+            self.confirmation_token,
             self.pattern,
             self.protect is not None,
             self.bridge_width is not None,
