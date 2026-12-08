@@ -1,4 +1,7 @@
-const API_BASE = '/api';
+const BASE_PREFIX = window.location.pathname.endsWith('/')
+  ? window.location.pathname
+  : `${window.location.pathname.replace(/\/[^/]*$/, '')}/`;
+const API_BASE = `${BASE_PREFIX}api`;
 const patternNames = {
   flower: '花朵 · Flower',
   cloud: '云纹 · Cloud',
