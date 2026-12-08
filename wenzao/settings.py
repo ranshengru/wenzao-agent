@@ -19,7 +19,7 @@ class ModelSettings:
     model: str = ""
     auth_mode: str = "api_key"
     default_mode: str = "rules"
-    timeout: float = 30
+    timeout: float = 60
     task_timeout: float = 120
     fixture: bool = False  # Only supplied directly by protocol tests, never enabled by environment.
 
@@ -27,7 +27,7 @@ class ModelSettings:
     def from_env(cls):
         return cls(api_base=os.getenv("WENZAO_BASE_URL", "").strip(), api_key=os.getenv("WENZAO_API_KEY", "").strip(),
                    model=os.getenv("WENZAO_MODEL", "").strip(), auth_mode=os.getenv("WENZAO_AUTH_MODE", "api_key"),
-                   default_mode=os.getenv("WENZAO_MODE", "rules"), timeout=30, task_timeout=120)
+                   default_mode=os.getenv("WENZAO_MODE", "rules"), timeout=60, task_timeout=120)
 
     def problem(self):
         if not self.api_base or not self.model:
