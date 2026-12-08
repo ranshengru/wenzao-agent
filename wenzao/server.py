@@ -16,6 +16,7 @@ from .engine import Engine, LIMITATIONS, PATTERNS, public_task
 from .geometry import GeometryError, GeometryWorker, ROOT
 from .hexagon_engine import HEX_DENSITIES, HEX_FORMS, HEX_LIMITATIONS, HexagonRulesEngine
 from .jiuwen import AgentEngine, AgentUnavailable
+from .ops import OpsMonitor
 from .rate_limit import AgentQuotaExceeded, AgentRateLimiter
 from .settings import ModelSettings, framework_status
 from .store import TaskStore
@@ -98,6 +99,7 @@ class ReviseTask(BaseModel):
 class CreateVectorTask(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     request: str = Field(min_length=1, max_length=2000)
+    title: str | None = Field(default=None, max_length=80)
     paper_grade: Literal["120g", "180g", "250g"] = "180g"
     height: float = Field(default=200.0, ge=100, le=300)
     width: float = Field(default=100.0, ge=60, le=180)
@@ -106,14 +108,33 @@ class CreateVectorTask(BaseModel):
     protected_element_ids: list[str] = Field(default_factory=list)
 
 
-def create_app(data_dir=None, model_settings=None, rate_limiter=None):
+class ReviseVectorTask(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    request: str = Field(min_length=1, max_length=2000)
+    target_element_id: str | None = Field(default=None, max_length=80)
+    paper_grade: Literal["120g", "180g", "250g"] | None = None
+
+
+class ManualVectorEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    op: Literal["move", "scale", "delete", "set_paper_grade", "set_bridge_width"]
+    element_id: str | None = Field(default=None, max_length=80)
+    dx: float | None = Field(default=None, ge=-100, le=100)
+    dy: float | None = Field(default=None, ge=-150, le=150)
+    scale: float | None = Field(default=None, ge=0.5, le=1.8)
+    width_mm: float | None = Field(default=None, ge=0.5, le=10.0)
+    paper_grade: Literal["120g", "180g", "250g"] | None = None
+
+
+def create_app(data_dir=None, model_settings=None, rate_limiter=None, ops_monitor=None):
     worker = GeometryWorker()
     store = TaskStore(data_dir or os.environ.get("WENZAO_DATA_DIR", ROOT / ".data" / "tasks"))
     engine = Engine(worker, store)
     hexagon_engine = HexagonRulesEngine(worker, store)
     settings = model_settings or ModelSettings.from_env()
+    ops = ops_monitor or OpsMonitor(pause_file=ROOT / "AI_PAUSED")
     agent_engine = AgentEngine(worker, store, settings)
-    vector_engine = VectorAgentEngine(worker, store, settings)
+    vector_engine = VectorAgentEngine(worker, store, settings, ops=ops)
     limiter = rate_limiter or AgentRateLimiter()
 
     @asynccontextmanager
@@ -306,15 +327,67 @@ def create_app(data_dir=None, model_settings=None, rate_limiter=None):
 <section class="sheet">{result['cutting_svg']}</section><section class="sheet">{result['cutting_svg']}</section></html>'''
         )
 
+    def _require_ai_enabled():
+        if ops.is_ai_paused():
+            raise HTTPException(
+                503,
+                "AI 制版功能当前已由管理员临时暂停维护；你仍可继续使用原版手动工坊（24 种造型）以及已保存草稿的 2D 手动微调与打印。",
+            )
+
+    @app.get("/api/ops/metrics")
+    def ops_metrics():
+        return ops.snapshot(quota_status=limiter.status())
+
+    @app.get("/api/vector/tasks")
+    def list_vector_tasks(limit: int = Query(default=20, ge=1, le=50)):
+        return {"tasks": vector_engine.list_tasks(limit=limit)}
+
+    @app.get("/api/vector/tasks/{task_id}")
+    def get_vector_task(task_id: str):
+        return vector_engine.get_task(task_id)
+
+    @app.delete("/api/vector/tasks/{task_id}")
+    def delete_vector_task(task_id: str):
+        vector_engine.delete_task(task_id)
+        return {"ok": True, "deleted_id": task_id}
+
     @app.post("/api/vector/tasks", status_code=201)
     def create_vector_task(payload: CreateVectorTask, request: Request):
+        _require_ai_enabled()
         limiter.check_and_consume(_client_ip(request))
         return vector_engine.create(payload.model_dump())
 
-    @app.get("/api/vector/tasks/{task_id}/print", response_class=HTMLResponse)
-    def print_vector_task(task_id: str, mode: Literal["full", "trial"] = Query(default="full")):
+    @app.post("/api/vector/tasks/{task_id}/revise")
+    def revise_vector_task(task_id: str, payload: ReviseVectorTask, request: Request):
+        _require_ai_enabled()
+        limiter.check_and_consume(_client_ip(request))
         try:
-            _, res = vector_engine.verified_export(task_id, mode=mode)
+            return vector_engine.revise(task_id, payload.model_dump(exclude_none=True))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.patch("/api/vector/tasks/{task_id}/elements")
+    def manual_edit_vector_task(task_id: str, payload: ManualVectorEdit):
+        try:
+            return vector_engine.manual_edit(task_id, payload.model_dump(exclude_none=True))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/vector/tasks/{task_id}/rollback/{target_version}")
+    def rollback_vector_task(task_id: str, target_version: int):
+        try:
+            return vector_engine.rollback(task_id, target_version)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/api/vector/tasks/{task_id}/print", response_class=HTMLResponse)
+    def print_vector_task(
+        task_id: str,
+        mode: Literal["full", "trial"] = Query(default="full"),
+        expected_sha: str | None = Query(default=None, min_length=6, max_length=64),
+    ):
+        try:
+            _, res = vector_engine.verified_export(task_id, mode=mode, expected_sha=expected_sha)
             return HTMLResponse(res["trial_print_html"] if mode == "trial" else res["full_print_html"])
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc

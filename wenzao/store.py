@@ -37,3 +37,25 @@ class TaskStore:
             finally:
                 if os.path.exists(temporary):
                     os.unlink(temporary)
+
+    def delete(self, task_id):
+        with self.lock:
+            path = self._path(task_id)
+            if not path.is_file():
+                raise KeyError(task_id)
+            path.unlink()
+
+    def list_by_product(self, product_type: str, limit: int = 30):
+        with self.lock:
+            items = []
+            for p in self.directory.glob("*.json"):
+                if not re.fullmatch(r"[0-9a-f]{32}", p.stem):
+                    continue
+                try:
+                    data = json.loads(p.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                if data.get("product_type") == product_type:
+                    items.append(data)
+            items.sort(key=lambda d: d.get("updated_at") or d.get("created_at") or "", reverse=True)
+            return items[:limit]

@@ -481,12 +481,59 @@ def run_baseline_nearest_bridge(worker, payload: dict) -> dict:
 
 
 class VectorAgentEngine:
-    def __init__(self, worker, store, settings, max_iterations: int = 8, max_tool_calls: int = 12):
+    def __init__(self, worker, store, settings, max_iterations: int = 8, max_tool_calls: int = 12, ops=None):
         self.worker = worker
         self.store = store
         self.settings = settings
         self.max_iterations = max_iterations
         self.max_tool_calls = max_tool_calls
+        self.ops = ops
+
+    @staticmethod
+    def _version_entry(task: dict, action_type: str, summary: str) -> dict:
+        return {
+            "version": task["version"],
+            "created_at": now(),
+            "action_type": action_type,
+            "summary": summary[:160],
+            "request": task.get("request", ""),
+            "params": deepcopy(task.get("params") or {}),
+            "elements": deepcopy(task.get("elements") or []),
+            "snapshot_sha256": task.get("snapshot_sha256", ""),
+            "status": task.get("status", "unresolved"),
+            "analysis": deepcopy(task.get("analysis") or {}),
+            "preview_svg": task.get("preview_svg", ""),
+        }
+
+    def _apply_eval(self, task: dict, elements: list[dict], summary: str, action_type: str) -> dict:
+        res = self.worker.evaluate_vector({
+            "height": task["params"]["height"],
+            "width": task["params"]["width"],
+            "paper_grade": task["params"]["paper_grade"],
+            "lockStructure": task["params"].get("lockStructure", True),
+            "anchor": task.get("_anchor"),
+            "protected_element_ids": task.get("_protected_ids", []),
+            "elements": elements,
+        })
+        task["_result"] = res
+        task["elements"] = deepcopy(elements)
+        task["analysis"] = res["analysis"]
+        task["preview_svg"] = res["preview_svg"]
+        task["snapshot_sha256"] = res["snapshot_sha256"]
+        task["dfm_overlay"] = res["dfm_overlay"]
+        task["sheets"] = res["sheets"]
+        if res["analysis"]["full_ready"]:
+            task["status"] = "passed"
+            task["message"] = f"v{task['version']} 5 维 DFM 复检通过（快照 {res['snapshot_sha256'][:10]}），已解锁 5 页完整打印。"
+        elif res["analysis"]["trial_ready"]:
+            task["status"] = "unresolved"
+            task["message"] = f"v{task['version']} 结构通过但镂空仍有告警：仅开放 2 页试折版，5 页完整版保持锁定。"
+        else:
+            task["status"] = "unresolved"
+            task["message"] = f"v{task['version']} 结构或硬约束未通过，双版均禁导。"
+        task.setdefault("_history", []).append(self._version_entry(task, action_type, summary))
+        task["updated_at"] = now()
+        return res
 
     def create(self, payload: dict) -> dict:
         if not self.settings.configured:
@@ -505,6 +552,7 @@ class VectorAgentEngine:
         task = {
             "id": uuid.uuid4().hex,
             "product_type": "hexagon_vector",
+            "title": str(payload.get("title") or payload["request"])[:40].strip(),
             "request": str(payload["request"]).strip(),
             "status": "unresolved",
             "mode": "openjiuwen",
@@ -533,6 +581,7 @@ class VectorAgentEngine:
         }
         session = VectorToolSession(self.worker, task, elements, max_calls=self.max_tool_calls)
         started = time.monotonic()
+        ai_ok = True
         try:
             wf_res = asyncio.run(invoke_vector_workflow(self.settings, session, max_iterations=self.max_iterations))
             task["agent_summary"] = str(wf_res.get("output", ""))[:1500]
@@ -540,33 +589,237 @@ class VectorAgentEngine:
             task["agent"]["rail"] = wf_res.get("rail", task["agent"]["rail"])
             task["agent"]["verified_live_model"] = not self.settings.fixture and session.calls > 0
         except Exception:
+            ai_ok = False
             task["status"] = "error"
-            task["message"] = "矢量 Agent 执行未完成，未标记为通过且未静默降级。"
+            task["message"] = f"任务 {task['id'][:8]} (v1) 执行超时或失败，未标记为通过；请重试或切换 2D 手动编辑。"
+            task["failed_attempt"] = {"attempted_version": 1, "error": "模型调用超时或中断", "request": task["request"], "can_retry": True}
             session._trace("agent_error", "Agent 调用失败或超时。")
+        duration_s = round(time.monotonic() - started, 3)
         task["agent"]["tool_calls"] = session.calls
         task["agent"]["tool_executions"] = session.tool_executions
-        task["agent"]["duration_s"] = round(time.monotonic() - started, 3)
+        task["agent"]["duration_s"] = duration_s
+        if self.ops:
+            self.ops.record_ai(ok=ai_ok, duration_s=duration_s, rail_blocks=task["agent"]["rail"].get("blocked_count", 0))
+        if task.get("snapshot_sha256"):
+            task["_history"].append(self._version_entry(task, "ai_create", f"初版生成：{task['request'][:40]}"))
         task["updated_at"] = now()
         self.store.save(task)
         return self._public(task)
 
+    def revise(self, task_id: str, payload: dict) -> dict:
+        """Iterate on an EXISTING task (vN -> vN+1) without losing vN if AI fails."""
+        if not self.settings.configured:
+            raise AgentUnavailable(self.settings.problem())
+        with self.store.lock:
+            saved_task = self.store.load(task_id)
+            if saved_task.get("product_type") != "hexagon_vector":
+                raise ValueError("该任务不是矢量六棱任务。")
+            if saved_task["version"] >= 30:
+                raise ValueError("单个作品最多保留 30 个版本，请另存新作品。")
+
+            working = deepcopy(saved_task)
+            prev_version = saved_task["version"]
+            working["version"] = prev_version + 1
+            working.pop("failed_attempt", None)
+            instr = str(payload["request"]).strip()
+            target_id = payload.get("target_element_id")
+            if target_id:
+                working["request"] = f"请只针对图元 `{target_id}` 执行局部修改（保留其他满意构图不动）：{instr}"
+            else:
+                working["request"] = f"在当前 v{prev_version} 构图基础上局部修改（不要推倒重画其他满意部分）：{instr}"
+            if payload.get("paper_grade") in PAPER_MIN_BRIDGE:
+                working["params"]["paper_grade"] = payload["paper_grade"]
+
+            session = VectorToolSession(
+                self.worker,
+                working,
+                deepcopy(saved_task.get("elements") or []),
+                max_calls=self.max_tool_calls,
+            )
+            started = time.monotonic()
+            try:
+                wf_res = asyncio.run(invoke_vector_workflow(self.settings, session, max_iterations=self.max_iterations))
+                working["agent_summary"] = str(wf_res.get("output", ""))[:1500]
+                working["agent"]["workflow_stages"] = wf_res.get("workflow_stages", [])
+                working["agent"]["rail"] = wf_res.get("rail", working["agent"]["rail"])
+                working["agent"]["verified_live_model"] = not self.settings.fixture and session.calls > 0
+                duration_s = round(time.monotonic() - started, 3)
+                working["agent"]["tool_calls"] = session.calls
+                working["agent"]["tool_executions"] = session.tool_executions
+                working["agent"]["duration_s"] = duration_s
+                if self.ops:
+                    self.ops.record_ai(ok=True, duration_s=duration_s, rail_blocks=working["agent"]["rail"].get("blocked_count", 0))
+                working.setdefault("_history", []).append(self._version_entry(working, "ai_revise", f"局部改稿：{instr[:40]}"))
+                working["updated_at"] = now()
+                self.store.save(working)
+                return self._public(working)
+            except Exception:
+                # CRITICAL: preserve last working vN completely intact! Never overwrite or fake new version!
+                duration_s = round(time.monotonic() - started, 3)
+                if self.ops:
+                    self.ops.record_ai(ok=False, duration_s=duration_s, rail_blocks=0)
+                saved_task["failed_attempt"] = {
+                    "attempted_version": prev_version + 1,
+                    "baseline_version": prev_version,
+                    "error": f"AI 修改超时或中断（任务 {task_id[:8]}，尝试 v{prev_version + 1} 失败），当前画面已保留上一可用版本 v{prev_version}，未丢失任何构图。",
+                    "request": instr,
+                    "target_element_id": target_id,
+                    "can_retry": True,
+                }
+                saved_task["updated_at"] = now()
+                self.store.save(saved_task)
+                return self._public(saved_task)
+
+    def manual_edit(self, task_id: str, payload: dict) -> dict:
+        """Pure deterministic 2D edit (0 LLM latency): move/scale/delete/bridge_width/paper_grade."""
+        with self.store.lock:
+            task = self.store.load(task_id)
+            if task.get("product_type") != "hexagon_vector":
+                raise ValueError("该任务不是矢量六棱任务。")
+            elements = deepcopy(task.get("elements") or [])
+            op = payload.get("op")
+            eid = payload.get("element_id")
+            protected = set(task.get("_protected_ids") or [])
+            summary = "手动 2D 微调"
+
+            if op == "move":
+                dx, dy = float(payload.get("dx", 0)), float(payload.get("dy", 0))
+                el = next((e for e in elements if e.get("id") == eid), None)
+                if not el:
+                    raise ValueError(f"未找到图元 {eid}")
+                tr = dict(el.get("transform") or {})
+                prev = tr.get("translate") or [0, 0]
+                tr["translate"] = [round(float(prev[0]) + dx, 2), round(float(prev[1]) + dy, 2)]
+                el["transform"] = tr
+                summary = f"手动平移 {eid} ({dx:+.1f}, {dy:+.1f} mm)"
+            elif op == "scale":
+                sc = float(payload.get("scale", 1.0))
+                if not (0.5 <= sc <= 1.8):
+                    raise ValueError("缩放比例须在 0.5–1.8 之间。")
+                el = next((e for e in elements if e.get("id") == eid), None)
+                if not el:
+                    raise ValueError(f"未找到图元 {eid}")
+                tr = dict(el.get("transform") or {})
+                prev = tr.get("scale", 1.0)
+                tr["scale"] = round((prev if isinstance(prev, (int, float)) else 1.0) * sc, 3)
+                el["transform"] = tr
+                summary = f"手动缩放 {eid} (×{sc})"
+            elif op == "delete":
+                if eid in protected:
+                    raise ValueError(f"图元 {eid} 为受保护主体/文字，禁止删除来绕过检查。")
+                before = len(elements)
+                elements = [e for e in elements if e.get("id") != eid]
+                if len(elements) == before:
+                    raise ValueError(f"未找到图元 {eid}")
+                summary = f"手动移除非主体图元 {eid}"
+            elif op == "set_paper_grade":
+                grade = str(payload.get("paper_grade", "180g"))
+                if grade not in PAPER_MIN_BRIDGE:
+                    raise ValueError("不支持的纸材克重。")
+                task["params"]["paper_grade"] = grade
+                summary = f"切换纸材为 {grade} 并重新 5 维复检"
+            elif op == "set_bridge_width":
+                bw = float(payload.get("width_mm", 2.0))
+                el = next((e for e in elements if e.get("id") == eid and e.get("op") == "bridge"), None)
+                if not el:
+                    raise ValueError(f"未找到连接桥 {eid}")
+                el["width_mm"] = bw
+                summary = f"手动调整连接桥 {eid} 宽为 {bw} mm"
+            else:
+                raise ValueError(f"不支持的手动编辑操作: {op}")
+
+            task["version"] += 1
+            task.pop("failed_attempt", None)
+            task["trace"].append({"step": len(task["trace"]) + 1, "tool": "manual_2d_edit", "summary": summary})
+            self._apply_eval(task, elements, summary, "manual_edit")
+            if self.ops:
+                self.ops.record_manual_edit()
+            self.store.save(task)
+            return self._public(task)
+
+    def rollback(self, task_id: str, target_version: int) -> dict:
+        """Roll back to any historical version, re-audit deterministically, and record new version."""
+        with self.store.lock:
+            task = self.store.load(task_id)
+            if task.get("product_type") != "hexagon_vector":
+                raise ValueError("该任务不是矢量六棱任务。")
+            entry = next((h for h in task.get("_history") or [] if h.get("version") == target_version), None)
+            if not entry:
+                raise ValueError(f"未找到历史版本 v{target_version}。")
+            task["version"] += 1
+            task.pop("failed_attempt", None)
+            task["params"] = deepcopy(entry["params"])
+            summary = f"回退至 v{target_version}（快照 {entry.get('snapshot_sha256', '')[:8]}）并重新审计"
+            task["trace"].append({"step": len(task["trace"]) + 1, "tool": "rollback", "summary": summary})
+            self._apply_eval(task, deepcopy(entry["elements"]), summary, "rollback")
+            if self.ops:
+                self.ops.record_rollback()
+            self.store.save(task)
+            return self._public(task)
+
+    def get_task(self, task_id: str) -> dict:
+        task = self.store.load(task_id)
+        return self._public(task)
+
+    def list_tasks(self, limit: int = 20) -> list[dict]:
+        rows = self.store.list_by_product("hexagon_vector", limit=limit)
+        return [
+            {
+                "id": t["id"],
+                "title": t.get("title") or t.get("request", "")[:32],
+                "version": t.get("version", 1),
+                "status": t.get("status", "unresolved"),
+                "paper_grade": t.get("params", {}).get("paper_grade", "180g"),
+                "snapshot_sha256": str(t.get("snapshot_sha256", ""))[:12],
+                "updated_at": t.get("updated_at") or t.get("created_at"),
+            }
+            for t in rows
+        ]
+
+    def delete_task(self, task_id: str) -> None:
+        self.store.delete(task_id)
+
     def _public(self, task: dict) -> dict:
         out = public_task(task)
-        for key in ("snapshot_sha256", "dfm_overlay", "draft_snapshot", "decision_log", "sheets", "elements"):
+        for key in ("title", "snapshot_sha256", "dfm_overlay", "draft_snapshot", "decision_log", "sheets", "elements", "failed_attempt"):
             if key in task:
                 out[key] = task[key]
+        out["protected_element_ids"] = list(task.get("_protected_ids") or [])
+        out["history_versions"] = [
+            {
+                "version": h["version"],
+                "action_type": h.get("action_type", ""),
+                "summary": h.get("summary", ""),
+                "snapshot_sha256": str(h.get("snapshot_sha256", ""))[:12],
+                "status": h.get("status", ""),
+                "created_at": h.get("created_at", ""),
+            }
+            for h in (task.get("_history") or [])
+        ]
         return out
 
-    def verified_export(self, task_id: str, mode: str = "full"):
+    def verified_export(self, task_id: str, mode: str = "full", expected_sha: str | None = None):
         task = self.store.load(task_id)
         if task.get("product_type") != "hexagon_vector":
             raise ValueError("该任务不是矢量六棱任务。")
         res = task.get("_result") or {}
         analysis = res.get("analysis") or {}
+        actual_sha = str(res.get("snapshot_sha256") or "")
+        if expected_sha and not actual_sha.startswith(expected_sha):
+            if self.ops:
+                self.ops.record_export_denied()
+            raise ValueError(
+                f"版本快照已过期（请求 {expected_sha[:12]}，当前 v{task['version']} 为 {actual_sha[:12]}），"
+                "为防止拿错打印版本已拒绝导出，请刷新当前版本后再导出。"
+            )
         if mode == "trial":
             if not analysis.get("trial_ready") or not res.get("trial_print_html"):
+                if self.ops:
+                    self.ops.record_export_denied()
                 raise ValueError("结构检查未通过，禁止导出 2 页试折版。")
             return task, res
         if not analysis.get("full_ready") or not res.get("full_print_html"):
+            if self.ops:
+                self.ops.record_export_denied()
             raise ValueError("5 维 DFM 完整复检未通过，禁止导出 5 页完整版。")
         return task, res
