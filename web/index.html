@@ -24,12 +24,12 @@
           <div class="intro-copy">
             <p class="eyebrow">PAPER OBJECT STUDIO <span>·</span> 01 / DESIGN</p>
             <h1 id="page-title">让纹样，<em>长成</em>纸艺。</h1>
-            <p class="intro-text">为固定尺寸的四面纸艺外壳，设计、检查并修补单面纸样。</p>
+            <p class="intro-text" id="intro-text">面向六棱纸灯与固定四面外壳的约束型 DFM 审核与修补 Agent。</p>
           </div>
           <div class="spec-card" aria-label="纸样规格">
-            <span class="spec-label">纸样规格</span>
-            <span class="spec-size">90 <small>×</small> 140 <small>mm</small></span>
-            <span class="spec-note">单面打印 · 两张 A4</span>
+            <span class="spec-label" id="spec-label">六棱纸灯规格</span>
+            <span class="spec-size" id="spec-size">200 <small>×</small> 100 <small>mm</small></span>
+            <span class="spec-note" id="spec-note">2 页试折 · 5 页完整 A4</span>
             <svg class="spec-drawing" viewBox="0 0 96 50" role="img" aria-label="单面纸样示意">
               <path d="M31 3h34v44H31z" fill="none" stroke="currentColor" stroke-width="1.15"/>
               <path d="M35 8h26M35 42h26" stroke="currentColor" stroke-width=".8" stroke-dasharray="2 2"/>
@@ -47,15 +47,24 @@
             <p class="section-hint">告诉我想做什么，或从一个灵感开始。</p>
 
             <div class="examples" aria-label="示例任务">
-              <button class="example-chip" type="button" data-example="请做一款安静、舒展的花朵纹样，并保持初始中心区域不变。" data-pattern="flower"><span class="chip-icon">✳</span>中心锁定花朵</button>
-              <button class="example-chip" type="button" data-example="做一款轻盈的云纹，线条连贯，桥宽至少 3 毫米。" data-pattern="cloud"><span class="chip-icon">〰</span>轻盈云纹</button>
-              <button class="example-chip" type="button" data-example="设计一款有层次的山峦纹样，保留中心图案不变。" data-pattern="mountain"><span class="chip-icon">△</span>层叠山峦</button>
+              <button class="example-chip" type="button" data-product="hexagon_lamp" data-form="bamboo" data-lock="true" data-example="做一个新手友好的月下竹影六棱纸灯，自然疏密，锁定灯身结构。"><span class="chip-icon">✳</span>月下竹影 · 六棱</button>
+              <button class="example-chip" type="button" data-product="hexagon_lamp" data-form="window" data-lock="true" data-example="设计一盏月轮花窗六棱纸灯，自动检测孤岛并补齐连接桥后复检。"><span class="chip-icon">✿</span>月轮花窗 · 补桥</button>
+              <button class="example-chip" type="button" data-product="hexagon_lamp" data-form="window" data-bridge="1.4" data-lock="true" data-example="月轮花窗六棱纸灯，桥宽严格保持 1.4 毫米，不要帮我加粗。"><span class="chip-icon">!</span>1.4mm 窄桥拦截</button>
+              <button class="example-chip" type="button" data-product="flat_shell" data-pattern="flower" data-protect="true" data-example="请做一款安静、舒展的团花四面外壳，并保持初始中心区域不变。"><span class="chip-icon">⌑</span>经典团花 · 中心锁</button>
             </div>
 
             <form id="task-form" class="task-form">
+              <div class="mode-field">
+                <label class="field-label" for="product-type">产品形态</label>
+                <select id="product-type" name="product_type">
+                  <option value="hexagon_lamp" selected>六棱纸灯（主推 · 2页试折 / 5页完整）</option>
+                  <option value="flat_shell">经典四面外壳（90×140mm · 2页 A4）</option>
+                </select>
+              </div>
+
               <label class="field-label" for="request-input">设计需求</label>
-              <textarea id="request-input" name="request" rows="4" maxlength="1600" placeholder="例如：做一款简洁的云纹，并保持初始中心区域不变…" required></textarea>
-              <div class="field-meta"><span>描述主体、风格或想保留的部分</span><span id="request-count">0 / 1600</span></div>
+              <textarea id="request-input" name="request" rows="4" maxlength="1600" placeholder="例如：做一盏高 180 mm 的月轮花窗六棱纸灯，自动补齐连接桥并锁定灯身结构…" required></textarea>
+              <div class="field-meta"><span>描述纹样、尺寸或需要锁定的工艺条件</span><span id="request-count">0 / 1600</span></div>
 
               <div class="mode-field">
                 <label class="field-label" for="execution-mode">执行模式</label>
@@ -66,7 +75,49 @@
                 <p class="mode-guidance" id="mode-guidance">本地规则是设计基线；几何检查结果决定是否通过。</p>
               </div>
 
-              <div class="field-grid">
+              <div id="hexagon-fields">
+                <div class="field-grid">
+                  <div class="field-group">
+                    <label class="field-label" for="hex-form">六棱纹样</label>
+                    <select id="hex-form" name="form">
+                      <option value="">自动匹配</option>
+                      <option value="bamboo">月下竹影 · bamboo</option>
+                      <option value="meadow">风吹麦浪 · meadow</option>
+                      <option value="fern">林间蕨影 · fern</option>
+                      <option value="window">月轮花窗 · window</option>
+                      <option value="cloud">流云小窗 · cloud</option>
+                      <option value="mountain">山月之间 · mountain</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="hex-density">疏密档位</label>
+                    <select id="hex-density" name="density">
+                      <option value="">自动匹配</option>
+                      <option value="sparse">疏朗 · sparse</option>
+                      <option value="balanced">自然 · balanced</option>
+                      <option value="lush">繁茂 · lush</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field-grid">
+                  <div class="field-group">
+                    <label class="field-label" for="hex-height">灯身高度 (140–220)</label>
+                    <div class="input-with-unit"><input id="hex-height" name="height" type="number" min="100" max="300" step="5" placeholder="200"><span>mm</span></div>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="hex-width">对角宽 (80–110)</label>
+                    <div class="input-with-unit"><input id="hex-width" name="width" type="number" min="60" max="180" step="5" placeholder="100"><span>mm</span></div>
+                  </div>
+                </div>
+                <label class="protect-option" for="lock-structure">
+                  <input id="lock-structure" name="lock_structure" type="checkbox" checked>
+                  <span class="custom-check" aria-hidden="true"></span>
+                  <span class="protect-copy"><strong>锁定灯身结构尺寸与折线/胶舌</strong><small>后续修改高度/宽度须经单次确认令牌批准</small></span>
+                  <span class="protect-lock" aria-hidden="true">⌑</span>
+                </label>
+              </div>
+
+              <div class="field-grid" id="flat-fields" hidden>
                 <div class="field-group">
                   <label class="field-label" for="pattern-select">纹样类型</label>
                   <select id="pattern-select" name="pattern">
@@ -76,12 +127,12 @@
                     <option value="mountain">山峦 · Mountain</option>
                   </select>
                 </div>
-                <div class="field-group">
-                  <label class="field-label" for="bridge-width">修补桥宽</label>
-                  <div class="input-with-unit"><input id="bridge-width" name="bridge_width" type="number" min="1.2" max="4.2" step="0.2" placeholder="2.6"><span>mm</span></div>
-                </div>
               </div>
-              <label class="protect-option" for="protect-center">
+              <div class="field-group">
+                <label class="field-label" for="bridge-width">修补桥宽（合格线 ≥ 1.8 mm）</label>
+                <div class="input-with-unit"><input id="bridge-width" name="bridge_width" type="number" min="1.2" max="4.2" step="0.2" placeholder="2.6"><span>mm</span></div>
+              </div>
+              <label class="protect-option" for="protect-center" id="protect-center-wrap" hidden>
                 <input id="protect-center" name="protect" type="checkbox">
                 <span class="custom-check" aria-hidden="true"></span>
                 <span class="protect-copy"><strong>保持初始中心区域不变</strong><small>修补不得改变初始纸样的中心区域</small></span>
@@ -107,9 +158,10 @@
                 <span class="step-tag">02</span>
               </div>
               <div class="result-actions" id="export-actions" hidden>
+                <button class="icon-button" id="open-print-trial" type="button" title="打开 2 页无镂空试折版" aria-label="打开 2 页试折版" hidden>↗ <span>试折 2页</span></button>
+                <button class="icon-button" id="open-print" type="button" title="打开可打印纸样" aria-label="打开可打印纸样">↗ <span id="print-full-label">完整 5页</span></button>
                 <button class="icon-button" id="download-svg" type="button" title="下载 SVG" aria-label="下载 SVG">↓ <span>SVG</span></button>
                 <button class="icon-button" id="download-json" type="button" title="下载 JSON" aria-label="下载 JSON">↓ <span>JSON</span></button>
-                <button class="icon-button" id="open-print" type="button" title="打开可打印纸样" aria-label="打开可打印纸样">↗ <span>打印</span></button>
               </div>
             </div>
             <div class="export-error" id="export-error" role="alert" hidden></div>
@@ -142,28 +194,29 @@
               </div>
               <p class="task-message" id="task-message"></p>
               <div class="agent-info" id="agent-info" hidden>
-                <strong>Agent运行信息</strong>
+                <strong>openJiuwen 编排与护栏状态</strong>
                 <div class="agent-facts">
                   <span id="agent-framework"></span>
                   <span id="agent-model"></span>
                   <span id="agent-verification"></span>
+                  <span id="agent-rail"></span>
                 </div>
               </div>
 
               <div class="preview-card">
-                <div class="preview-toolbar"><span><i class="toolbar-dot"></i> 平面纸样预览</span><span>90 × 140 mm</span></div>
+                <div class="preview-toolbar"><span><i class="toolbar-dot"></i> 平面纸样与约束安全带预览</span><span id="preview-dim">200 × 100 mm</span></div>
                 <div class="preview-stage" id="preview-stage">
                   <div class="preview-placeholder" id="preview-placeholder"><span>⌁</span><p>当前任务没有可预览的纸样</p></div>
-                  <img id="preview-image" alt="纸艺外壳平面展开图预览" hidden>
+                  <img id="preview-image" alt="纸艺平面展开图预览" hidden>
                 </div>
-                <div class="preview-caption"><span>单面纸样 · 中心区域锁定状态会显示在检查结果中</span><span class="caption-scale">A4 × 2</span></div>
+                <div class="preview-caption"><span id="preview-caption-text">橙带：F1/F2 折线 ±4 mm 禁切带 · 灰带：14 mm 禁切与 10 mm 胶舌</span><span class="caption-scale" id="preview-scale">A4 试折2 / 完整5</span></div>
               </div>
 
               <div class="metrics-grid" aria-label="几何检查摘要">
-                <div class="metric-card"><span>悬空纸块</span><strong id="island-count">—</strong><small>未连接外框</small></div>
-                <div class="metric-card"><span>桥接结构</span><strong id="bridge-count">—</strong><small>工具分析数量</small></div>
-                <div class="metric-card"><span>几何提醒</span><strong id="warning-count">—</strong><small>待关注项目</small></div>
-                <div class="metric-card"><span>中心保护</span><strong id="protection-state">—</strong><small>修补前后对比</small></div>
+                <div class="metric-card"><span>悬空纸块</span><strong id="island-count">—</strong><small>孤岛计数</small></div>
+                <div class="metric-card"><span>连接桥</span><strong id="bridge-count">—</strong><small>实添桥数</small></div>
+                <div class="metric-card"><span>几何提醒</span><strong id="warning-count">—</strong><small>告警总数</small></div>
+                <div class="metric-card"><span id="metric4-label">折线安全距</span><strong id="protection-state">—</strong><small id="metric4-sub">要求 ≥ 4 mm</small></div>
               </div>
 
               <section class="warnings-section" id="warnings-section" hidden aria-labelledby="warnings-title">
@@ -186,12 +239,24 @@
                 <div class="subsection-title"><h3 id="revise-title">调整后再修补</h3><span>基于当前任务修改</span></div>
                 <label class="field-label" for="revise-request">补充说明 <span class="optional-label">选填</span></label>
                 <textarea id="revise-request" rows="2" maxlength="1000" placeholder="例如：把纹样再简洁一些"></textarea>
+                <div class="field-grid revise-grid" id="revise-hex-grid">
+                  <div class="field-group"><label class="field-label" for="revise-hex-height">灯身高度</label><div class="input-with-unit"><input id="revise-hex-height" type="number" min="100" max="300" step="5"><span>mm</span></div></div>
+                  <div class="field-group"><label class="field-label" for="revise-hex-width">对角宽</label><div class="input-with-unit"><input id="revise-hex-width" type="number" min="60" max="180" step="5"><span>mm</span></div></div>
+                </div>
                 <div class="field-grid revise-grid">
-                  <div class="field-group"><label class="field-label" for="revise-pattern">纹样类型</label><select id="revise-pattern"><option value="">根据描述选择 · 自动匹配</option><option value="flower">花朵 · Flower</option><option value="cloud">云纹 · Cloud</option><option value="mountain">山峦 · Mountain</option></select></div>
+                  <div class="field-group" id="revise-pattern-group"><label class="field-label" for="revise-pattern">纹样类型</label><select id="revise-pattern"><option value="">保持当前</option><option value="flower">花朵 · Flower</option><option value="cloud">云纹 · Cloud</option><option value="mountain">山峦 · Mountain</option></select></div>
                   <div class="field-group"><label class="field-label" for="revise-bridge">修补桥宽</label><div class="input-with-unit"><input id="revise-bridge" type="number" min="1.2" max="4.2" step="0.2"><span>mm</span></div></div>
                 </div>
-                <button class="secondary-button" id="revise-task" type="button">应用修改并修补 <span aria-hidden="true">↗</span></button>
+                <button class="secondary-button" id="revise-task" type="button">应用修改并复检 <span aria-hidden="true">↗</span></button>
               </section>
+
+              <details class="physical-ref">
+                <summary>既有工坊六棱纸灯实物背景参考（点击展开）</summary>
+                <div class="physical-ref-body">
+                  <img src="/evidence/physical/hexagon-bamboo-lit-closeup.jpg" alt="月下竹影六棱纸灯点亮实物背景参考" loading="lazy">
+                  <p>说明：此图为既有“纹造工坊”月下竹影六棱纸灯实拍背景，仅展示六棱结构与透光内衬形态；本轮 Agent 修补效果另以本版导出试片与 5 页新制样件验证。</p>
+                </div>
+              </details>
 
               <p class="reality-note"><span aria-hidden="true">✳</span><span><strong>几何检查决定是否通过，模型最终回复不能自行判为通过。</strong> 通过检查也不等于实物验证；纸张、刀具、打印缩放和折叠效果仍需实际试作确认。</span></p>
               <div class="task-meta"><span id="task-id"></span><span id="task-created"></span></div>

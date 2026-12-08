@@ -1,0 +1,235 @@
+{
+  "conflict_turn": {
+    "id": "49560d0cc90b4de2858eb64ae42dffd3",
+    "product_type": "hexagon_lamp",
+    "request": "把灯身高度改成 165 毫米，其他参数和锁都不要动。",
+    "status": "needs_confirmation",
+    "mode": "openjiuwen",
+    "version": 5,
+    "trace": [
+      {
+        "step": 1,
+        "tool": "human_revision",
+        "summary": "采用用户明确确认的六棱修改条件。",
+        "changes": {
+          "height": 165.0
+        }
+      }
+    ],
+    "choices": [
+      {
+        "id": "unlock_structure",
+        "label": "确认仅应用本次结构改动（高度 175→165 mm）并重新检查",
+        "confirmation_token": "ffe4a1f3bbf2444b",
+        "baseline_version": 5,
+        "target_changes": {
+          "height": 165.0
+        }
+      }
+    ],
+    "created_at": "2026-12-08T03:27:21.282563+00:00",
+    "params": {
+      "form": "window",
+      "density": "lush",
+      "height": 175,
+      "width": 95,
+      "motifScale": 1,
+      "variation": 0,
+      "bridgeWidth": 2.6,
+      "creaseClearance": 4,
+      "lockStructure": true
+    },
+    "analysis": {
+      "structure": "hexagon",
+      "island_count": 12,
+      "bridge_count": 0,
+      "warning_count": 1,
+      "warnings": [
+        {
+          "code": "stranded_islands",
+          "type": "danger",
+          "title": "存在 12 处悬空/孤立纸片",
+          "detail": "部分镂空内部形成未连接外框的孤岛，裁切时会脱落，需添加连接桥或调整纹样。"
+        }
+      ],
+      "protected_unchanged": true,
+      "structure_unchanged": true,
+      "structure_passed": true,
+      "trial_self_check_ok": true,
+      "min_crease_clearance_mm": 10.193,
+      "min_seam_margin_mm": 20.193,
+      "a4_fit": true,
+      "trial_ready": true,
+      "full_ready": false,
+      "geometry_clear": false,
+      "cut_ratio": 0.052,
+      "pages_trial": 2,
+      "pages_full": 5,
+      "folds_mm": [
+        47.5,
+        95
+      ],
+      "face_width_mm": 47.5,
+      "glue_tab_mm": 10
+    },
+    "limitations": [
+      "当前任务使用 openJiuwen v0.1.21 Workflow + ReActAgent + WenzaoConstraintRail，几何通过由独立审计节点判定。",
+      "六棱纸灯支持高 140–220 mm、对角宽 80–110 mm，默认 F1/F2 折线避让 ≥4 mm、J1/J2 胶舌 10 mm。",
+      "完整版导出 5 页 A4（2 页外壳 + 2 页内衬 + 1 页桌面定位图），试折版导出 2 页无镂空外壳。",
+      "数字几何复检通过不替代不同纸张克重与粘接工艺的实物测试；已附月下竹影六棱灯实拍参考。"
+    ],
+    "agent": {
+      "framework": "openjiuwen",
+      "version": "0.1.21",
+      "model": "mimo-v2.6-flash",
+      "verified_live_model": false,
+      "protocol_fixture": false,
+      "tool_calls": 0,
+      "tool_executions": 0,
+      "workflow_stages": [],
+      "rail": {
+        "rail": "WenzaoConstraintRail",
+        "events_count": 0,
+        "tool_calls_observed": 0,
+        "tool_calls_allowed": 0,
+        "blocked_count": 0,
+        "blocked_tools": []
+      },
+      "mcp_server": "paper-craft-dfm-mcp"
+    },
+    "message": "修改涉及已锁定的灯身结构（高度 175→165 mm），已保留上一版；确认仅批准本次指定改动，其余锁继续生效。",
+    "agent_summary": "",
+    "updated_at": "2026-12-08T03:52:42.441799+00:00"
+  },
+  "confirmed_turn": {
+    "id": "49560d0cc90b4de2858eb64ae42dffd3",
+    "product_type": "hexagon_lamp",
+    "request": "确认仅应用本次高度修改（175 -> 165 mm）",
+    "status": "passed",
+    "mode": "openjiuwen",
+    "version": 6,
+    "trace": [
+      {
+        "step": 1,
+        "tool": "human_revision",
+        "summary": "采用用户明确确认的六棱修改条件。",
+        "changes": {
+          "height": 165.0
+        }
+      },
+      {
+        "step": 2,
+        "tool": "model_decision",
+        "summary": "Agent 选择调用：generate_hexagon_lamp。"
+      },
+      {
+        "step": 3,
+        "tool": "generate_hexagon_lamp",
+        "summary": "按合法参数生成六棱纸灯候选（纹样：window）。"
+      },
+      {
+        "step": 4,
+        "tool": "model_decision",
+        "summary": "Agent 选择调用：repair_hexagon_lamp。"
+      },
+      {
+        "step": 5,
+        "tool": "repair_hexagon_lamp",
+        "summary": "添加 24 处花窗安全连接桥，等待独立复检。"
+      },
+      {
+        "step": 6,
+        "tool": "model_decision",
+        "summary": "Agent 选择调用：inspect_hexagon_lamp。"
+      },
+      {
+        "step": 7,
+        "tool": "inspect_hexagon_lamp",
+        "summary": "独立复检：0 处孤岛、折线安全距 10.193 mm、0 项提示。"
+      },
+      {
+        "step": 8,
+        "tool": "model_decision",
+        "summary": "Agent 选择调用：export_hexagon_pack。"
+      },
+      {
+        "step": 9,
+        "tool": "export_hexagon_pack",
+        "summary": "当前候选已通过校验，开放 5页完整版 导出。"
+      }
+    ],
+    "choices": [],
+    "created_at": "2026-12-08T03:27:21.282563+00:00",
+    "params": {
+      "form": "window",
+      "density": "lush",
+      "height": 165,
+      "width": 95,
+      "motifScale": 1,
+      "variation": 0,
+      "bridgeWidth": 2.6,
+      "creaseClearance": 4,
+      "lockStructure": true
+    },
+    "analysis": {
+      "structure": "hexagon",
+      "island_count": 0,
+      "bridge_count": 24,
+      "warning_count": 0,
+      "warnings": [],
+      "protected_unchanged": true,
+      "structure_unchanged": true,
+      "structure_passed": true,
+      "trial_self_check_ok": true,
+      "min_crease_clearance_mm": 10.193,
+      "min_seam_margin_mm": 20.193,
+      "a4_fit": true,
+      "trial_ready": true,
+      "full_ready": true,
+      "geometry_clear": true,
+      "cut_ratio": 0.051,
+      "pages_trial": 2,
+      "pages_full": 5,
+      "folds_mm": [
+        47.5,
+        95
+      ],
+      "face_width_mm": 47.5,
+      "glue_tab_mm": 10
+    },
+    "limitations": [
+      "当前任务使用 openJiuwen v0.1.21 Workflow + ReActAgent + WenzaoConstraintRail，几何通过由独立审计节点判定。",
+      "六棱纸灯支持高 140–220 mm、对角宽 80–110 mm，默认 F1/F2 折线避让 ≥4 mm、J1/J2 胶舌 10 mm。",
+      "完整版导出 5 页 A4（2 页外壳 + 2 页内衬 + 1 页桌面定位图），试折版导出 2 页无镂空外壳。",
+      "数字几何复检通过不替代不同纸张克重与粘接工艺的实物测试；已附月下竹影六棱灯实拍参考。"
+    ],
+    "agent": {
+      "framework": "openjiuwen",
+      "version": "0.1.21",
+      "model": "mimo-v2.6-flash",
+      "verified_live_model": true,
+      "protocol_fixture": false,
+      "tool_calls": 4,
+      "tool_executions": 4,
+      "workflow_stages": [
+        "scope_and_lock",
+        "react_design",
+        "independent_audit"
+      ],
+      "rail": {
+        "rail": "WenzaoConstraintRail",
+        "events_count": 10,
+        "tool_calls_observed": 4,
+        "tool_calls_allowed": 4,
+        "blocked_count": 0,
+        "blocked_tools": []
+      },
+      "mcp_server": "paper-craft-dfm-mcp",
+      "duration_s": 30.988
+    },
+    "message": "openJiuwen Workflow + ReActAgent + ConstraintRail 已完成六棱纸灯设计、修补与独立复检。建议先打印 2 页试折版核对折线，再打印 5 页完整版。",
+    "agent_summary": "",
+    "updated_at": "2026-12-08T03:53:46.640918+00:00"
+  },
+  "replay_http_status": 422
+}

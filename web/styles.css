@@ -248,3 +248,36 @@ select { height: 37px; padding: 0 9px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* v1.0 lightweight physical reference card */
+.physical-ref {
+  margin-top: 16px;
+  border: 1px solid rgba(40, 52, 42, 0.14);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: rgba(255, 253, 248, 0.72);
+}
+.physical-ref summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #2f4536;
+}
+.physical-ref-body {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.physical-ref-body img {
+  width: 120px;
+  border-radius: 6px;
+  border: 1px solid rgba(40, 52, 42, 0.14);
+}
+.physical-ref-body p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: #4a594e;
+}

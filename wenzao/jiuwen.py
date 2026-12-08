@@ -31,6 +31,7 @@ from .hexagon_engine import (
     HEX_LIMITATIONS,
     explicit_hexagon_params,
     hexagon_scope_issue,
+    parse_hexagon_request,
 )
 from .settings import framework_status
 
@@ -371,6 +372,36 @@ class AgentEngine(Engine):
             task["agent"]["workflow_stages"] = result.get("workflow_stages", [])
             task["agent"]["rail"] = result.get("rail", task["agent"]["rail"])
             task["agent"]["verified_live_model"] = not self.settings.fixture and context.calls > 0
+            if task["status"] == "needs_confirmation":
+                if not context.generated and task["_history"]:
+                    self._accept(task, task["_history"][-1]["result"])
+                if not task.get("choices") and params.get("lockStructure") and task.get("_anchor"):
+                    parsed = parse_hexagon_request(task.get("request", ""))
+                    anchor = task["_anchor"]
+                    target_changes = {}
+                    for field in ("height", "width"):
+                        if field in parsed and abs(float(parsed[field]) - float(anchor[field])) > 1e-6:
+                            target_changes[field] = parsed[field]
+                    if target_changes:
+                        token = uuid.uuid4().hex[:16]
+                        task["_pending_confirmation"] = {
+                            "token": token,
+                            "task_id": task["id"],
+                            "baseline_version": task["version"],
+                            "target_changes": target_changes,
+                            "consumed": False,
+                        }
+                        change_desc = "、".join(
+                            f"{'高度' if k == 'height' else '对角宽'} {anchor[k]:g}→{v:g} mm"
+                            for k, v in target_changes.items()
+                        )
+                        task["choices"] = [{
+                            "id": "unlock_structure",
+                            "label": f"确认仅应用本次结构改动（{change_desc}）并重新检查",
+                            "confirmation_token": token,
+                            "baseline_version": task["version"],
+                            "target_changes": target_changes,
+                        }]
         except Exception:
             task["status"] = "error"
             task["message"] = "Agent执行未完成，当前没有标记为通过。请检查模型配置后重试；本轮没有自动切换到规则模式。"

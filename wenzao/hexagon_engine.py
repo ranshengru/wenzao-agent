@@ -83,14 +83,22 @@ def parse_hexagon_request(text: str) -> dict:
     elif re.search(r"自然|适中|均衡", text):
         result["density"] = "balanced"
 
-    h_match = re.search(r"(?:高度|灯高|高为|高)\s*(\d+(?:\.\d+)?)\s*(厘米|cm|毫米|mm)", text, re.I)
+    h_match = re.search(
+        r"(?:高度|灯高|高为|高)\s*(?:改成|改为|改到|调整为|调整到|调为|调到|调成|降到|升到|设为|为|到)?\s*(\d+(?:\.\d+)?)\s*(厘米|cm|毫米|mm)",
+        text,
+        re.I,
+    )
     if h_match:
         val = float(h_match.group(1))
         if h_match.group(2).lower() in {"厘米", "cm"}:
             val *= 10.0
         result["height"] = round(val, 2)
 
-    w_match = re.search(r"(?:对角宽|宽度|灯宽|宽为|(?<![桥连])宽)\s*(\d+(?:\.\d+)?)\s*(厘米|cm|毫米|mm)", text, re.I)
+    w_match = re.search(
+        r"(?:对角宽|宽度|灯宽|宽为|(?<![桥连])宽)\s*(?:改成|改为|改到|调整为|调整到|调为|调到|调成|降到|升到|设为|为|到)?\s*(\d+(?:\.\d+)?)\s*(厘米|cm|毫米|mm)",
+        text,
+        re.I,
+    )
     if w_match:
         val = float(w_match.group(1))
         if w_match.group(2).lower() in {"厘米", "cm"}:
