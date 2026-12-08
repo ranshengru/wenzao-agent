@@ -77,7 +77,7 @@ def _prepare_sdk_env(settings):
     return host
 
 
-async def invoke_workflow(settings, session, *, product_type: str = "flat_shell"):
+async def invoke_workflow(settings, session, *, product_type: str = "flat_shell", max_iterations: int = 8):
     """Run the 3-stage openJiuwen Workflow (ScopeLock -> ReActAgent+ConstraintRail -> IndependentAudit)."""
     host = _prepare_sdk_env(settings)
     from openjiuwen.core.foundation.llm import ModelClientConfig, ModelRequestConfig
@@ -116,7 +116,7 @@ async def invoke_workflow(settings, session, *, product_type: str = "flat_shell"
             config = ReActAgentConfig(
                 model_name=settings.model,
                 model_provider="OpenAI",
-                max_iterations=8,
+                max_iterations=max_iterations,
                 parallel_tool_calls=False,
                 model_client_config=ModelClientConfig(
                     client_provider="OpenAI",
@@ -240,9 +240,11 @@ async def invoke_workflow(settings, session, *, product_type: str = "flat_shell"
 
 
 class AgentEngine(Engine):
-    def __init__(self, worker, store, settings):
+    def __init__(self, worker, store, settings, max_iterations: int = 8, max_tool_calls: int | None = None):
         super().__init__(worker, store)
         self.settings = settings
+        self.max_iterations = max_iterations
+        self.max_tool_calls = max_tool_calls
 
     def require_ready(self):
         problem = self.settings.problem()
@@ -285,9 +287,13 @@ class AgentEngine(Engine):
             return
         task.pop("_pending_params", None)
         context = ToolSession(self, task, params)
+        if self.max_tool_calls is not None:
+            context.max_calls = self.max_tool_calls
         started = time.monotonic()
         try:
-            result = asyncio.run(invoke_workflow(self.settings, context, product_type="flat_shell"))
+            result = asyncio.run(
+                invoke_workflow(self.settings, context, product_type="flat_shell", max_iterations=self.max_iterations)
+            )
             task["agent_summary"] = str(result.get("output", ""))[:1500]
             task["agent"]["workflow_stages"] = result.get("workflow_stages", [])
             task["agent"]["rail"] = result.get("rail", task["agent"]["rail"])
@@ -365,9 +371,13 @@ class AgentEngine(Engine):
             return
         task.pop("_pending_confirmation", None)
         context = HexagonToolSession(self, task, params)
+        if self.max_tool_calls is not None:
+            context.max_calls = self.max_tool_calls
         started = time.monotonic()
         try:
-            result = asyncio.run(invoke_workflow(self.settings, context, product_type="hexagon_lamp"))
+            result = asyncio.run(
+                invoke_workflow(self.settings, context, product_type="hexagon_lamp", max_iterations=self.max_iterations)
+            )
             task["agent_summary"] = str(result.get("output", ""))[:1500]
             task["agent"]["workflow_stages"] = result.get("workflow_stages", [])
             task["agent"]["rail"] = result.get("rail", task["agent"]["rail"])

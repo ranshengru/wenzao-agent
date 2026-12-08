@@ -1,98 +1,69 @@
-# 纹造智作 · 本地原型
+# 纹造智作（Wenzao Agent）v1.0.0-demo
 
-把制作要求转换为固定规格纸艺外壳纸样，并通过实际几何工具检查、修补、复检和导出。
+> **首届 openJiuwen 智能体创新大赛** · 参赛团队：**猫猫队**
+> 面向纸艺可制造性（DFM）硬约束审核与自动修补的智能体系统
 
-当前版本为 **0.2.0**：支持本地规则基线，以及 **openJiuwen 0.1.19.post3 ReActAgent + 小米MiMo `mimo-v2.6-flash`**。真实模型已完成单次工具闭环和三条开发场景验证；另有受控脚本接口夹具用于测试异常与约束。它们不是通用质量评测。前端与材料由Luna参与，主代理实现后端、Agent、约束和验证。实物制作尚未验证。
+## 项目简介
 
-## 打开
+「纹造智作」面向不懂 CAD、希望用家用 A4 打印机制作实体纸灯的手作新手与校园活动组织者，基于 **`openjiuwen==0.1.21`** 构建了**三阶段 `Workflow` + `ReActAgent` + `WenzaoConstraintRail` 前置硬拦截 + 确定性 2D 几何内核**的纸艺制版闭环。
 
-本机依赖和MiMo连接已配置，当前默认Agent模式。双击本目录的 `启动纹造智作.command`，然后访问：
+系统默认支持**六棱纸灯**（6 种参数化纹样、2 页试折版 / 5 页完整 A4 打印包），并保留经典**90 × 140 mm 四面纸艺外壳**兼容模式。
 
-http://127.0.0.1:8767/
+### 核心工程特性
 
-服务仅监听本机。关闭运行服务的终端或按Ctrl+C停止。端口占用时不会停止其他进程；请在本地 `.env` 中设置其他 `WENZAO_PORT`。没有配置模型时仍可使用规则基线，网页不会把它伪装成Agent。
+1. **三阶段 `Workflow` 编排**（`wenzao/jiuwen.py`）：`ScopeAndLock → DesignReAct → IndependentAudit`，几何放行权完全归属独立确定性审计节点。
+2. **前置硬拦截 `WenzaoConstraintRail`**（`wenzao/rails.py`）：在 `before_tool_call` 中基于 openJiuwen 原生 `_skip_tool_calls` 机制拦停企图修改锁定参数或绕过复检的工具调用（红绿对照测试已验证违规工具体执行 `0` 次）。
+3. **线段级 2D DFM 审计**（`geometry/hexagon_lamp.js`）：逐边检测悬空孤岛、F1/F2 折线 `±4 mm` 禁切带、四周 `14 mm` 禁切带（右侧 `10 mm` 胶舌）、A4 范围及连接桥宽合格线（`≥ 1.8 mm`）。
+4. **双门控导出与单次确认令牌**（`wenzao/server.py`）：
+   - Gate 0：结构不合法或超范围时双版均禁（HTTP 409）；
+   - Gate 1：结构通过且试折复检通过时开放 **2 页无镂空试折版**；
+   - Gate 2：结构与纹样全通过且快照 SHA-256 一致时解锁 **5 页完整版**；
+   - 触及已锁结构尺寸时签发绑定 `(task_id, baseline_version, target_changes)` 的单次确认令牌，重放返回 HTTP 422。
+5. **可复用生态资产 `paper-craft-dfm-mcp`**（`mcp_server/paper_craft_dfm_mcp.py`、`ecosystem_assets/paper-craft-dfm-mcp/`）：标准 `stdio-mcp` 服务，已通过非灯具 2D 镂空书签与对折贺卡 DFM 审计测试。
 
-重新安装需要Python 3.11—3.13、Node.js 20及以上版本和npm：
+## 24 题冻结留出集三路公平评测结果
 
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-lock.txt
+留出集 `tests/fixtures/eval-holdout-24.json` 在阶段 1 编码前封存（SHA-256：`08a4d335d3abaa345476f22ec238e98e1c9d95eec68543b0862018d187e74e7c`），三组共享同一几何内核与后端双门控，实测模型 `mimo-v2.6-flash`（完整明细见 [`evidence/eval/eval-24-summary.md`](evidence/eval/eval-24-summary.md)）：
+
+| 组别 | 预算与编排 | 不合格题错放 (越低越好) | 可做题准确交付 | 该确认题准确追问 | 工具总调用 | 均耗时 (s) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rules` | 本地规则基线（无 LLM） | 3/12 | 11/12 | 4/4 | 0 | 0.04 |
+| `oneshot` | 同模型 + 同工具（`iter=2, calls=3`） | 0/12 | **0/12** | 3/4 | 33 | 7.80 |
+| `multiturn` | openJiuwen Workflow + ReAct + Rail（`iter=8, calls=12`） | **1/12** | **11/12** | 3/4 | 64 | 18.64 |
+
+**核心结论**：
+- **多轮编排不可替代**：同模型在单轮预算（`oneshot`）下无法完成“生成→复检→补桥→再复检→导出”闭环，可做题交付率为 `0/12`；启用多轮 `Workflow + ReAct` 后提升至 `11/12`。
+- **自然语言越界拦截显著优于规则基线**：规则基线在自然语言超 A4 尺寸等用例上出现 `3/12` 错放，`multiturn` 降至 `1/12`（并在评测中实际触发 `2` 次 `WenzaoConstraintRail` 拦截）。
+- **边界诚实披露**：`multiturn` 在 1 道不支持产品类型的边界题（H16）上仍有误放，且在 2 道 1.4 mm 锁定窄桥题（H10/H11）上偏向主动追问确认而非直接停留在试折态（零错放 5 页）。
+
+## 快速启动
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-agent.txt fastmcp
 npm ci --ignore-scripts
-.venv/bin/python -m wenzao
+cp .env.example .env   # 填写 WENZAO_BASE_URL / WENZAO_API_KEY / WENZAO_MODEL
+python -m wenzao       # 默认监听 http://127.0.0.1:8765
 ```
 
-也可使用uv安装Python依赖：`uv pip install --python .venv/bin/python -r requirements-lock.txt`。锁文件包含本次验证使用的测试工具。Node的位置也可用 `WENZAO_NODE` 指定。
-
-## 三个可体验的任务
-
-1. 输入“做一个团花纸艺外壳，连接处粗一些”：实际生成、检测孤岛、添加连接并复检，成功后可下载SVG或打开打印页。
-2. 输入“团花，保留中心原来的图案”：修补受保护区限制，显示未解决项；点击“允许修改中心并重新检查”后继续。未通过时SVG与打印禁用，JSON仍可导出草案。
-3. 输入“团花，桥宽1.2毫米”：保留用户指定桥宽，报告宽度提示，不通过暗中加粗来消除告警。也可以尝试“不要花朵，要云纹”或“团花和云纹”，查看否定表达和歧义处理。
-
-第一版支持团花、流云和山月三种参数纹样；每面90×140mm。每张A4包含两面，相同纸样单面打印两张组成四面外壳。打印HTML已生成两页；选择100%比例并关闭适应页面、页眉页脚，先测100mm校准线。
-
-## 配置真实模型
-
-1. 若未安装完整锁定依赖，执行 `.venv/bin/python -m pip install -r requirements-agent.txt`。
-2. 将 `.env.example` 复制为 `.env`，仅在本地填写支持工具调用的OpenAI-compatible Chat Completions连接：
-
-```dotenv
-WENZAO_MODE=rules
-WENZAO_BASE_URL=https://your-provider.example/v1
-WENZAO_MODEL=your-model-name
-WENZAO_API_KEY=your-local-key
-WENZAO_AUTH_MODE=api_key
+或使用 Docker 一键冷启动：
+```bash
+docker compose up --build -d
 ```
 
-3. 重启服务，网页“执行模式”中选择openJiuwen Agent；保持rules为默认值仍可手动选择Agent。设置`WENZAO_MODE=auto`则按配置选择默认模式。
-4. 若使用本机无密钥模型，设本机接口地址和`WENZAO_AUTH_MODE=none`；远程接口须使用HTTPS。不会关闭TLS证书检查。`.env`不会被提交包收集。
-5. 执行 `.venv/bin/python tools/check_agent.py --live` 可实际调用已配置模型并输出 `evidence/live-model-check.json`，会使用相应模型额度。没有配置时明确报告未运行，不自动换用脚本或规则。
+详细部署、限流配置、MCP 打包与测试命令见 [`docs/deployment.md`](docs/deployment.md)。
 
-框架接入为：FastAPI → ReActAgent → 6个LocalFunction受约束工具 → Node几何模块。工具为生成、独立检查、修补、参数修改、请求确认和导出。任务状态由服务端独立计算，模型文字不能决定通过。最多8轮Agent决策、12次工具调用、120秒任务预算。
+## 仓库目录导航
 
-首次任务在模型运行前保存初始几何；新候选或后续版本都不能重设中心保护基准。用户已锁定的参数在工具入口再次校验。
+- `wenzao/`：FastAPI 服务、openJiuwen Workflow/ReAct 编排、`WenzaoConstraintRail`、限流与配额控制
+- `geometry/`：确定性 2D 几何与 DFM 审计引擎（`PROVENANCE.json` 记录既有「纹造工坊」纹样公式复用边界）
+- `web/`：轻量双产品 Web 原型（支持桌面与移动端，显示快照 SHA-256、双门控按钮与单次确认交互）
+- `mcp_server/` & `ecosystem_assets/paper-craft-dfm-mcp/`：可复用 `stdio-mcp` 服务与 Agentic Hub 上传包源码
+- `tests/`：52 项自动化测试（8 项 Node 几何测试 + 44 项 Python 后端/护栏/MCP/限流测试）
+- `docs/`：[架构说明](docs/architecture.md)、[部署指南](docs/deployment.md)、[DEMO 开发计划书](docs/DEMO_PLAN.md)、[验收卡](docs/ACCEPTANCE_CARDS.md)
+- `ecosystem/`：[openJiuwen 生态使用与贡献报告](ecosystem/ecosystem_report.md)
+- `evidence/`：阶段 1 真模型轨迹证据、24 题留出评测原始日志、离线修补前后局部试片
 
-## 约束与结果
+## 开源许可与复用说明
 
-- “保持初始中心区域不变”是硬约束。所有候选都与任务初始几何比较；修改参数后不能通过重新设定保护基准来绕过约束。
-- 中心保护需要点击专门的确认按钮才能解除，仅在说明里输入“允许修改中心”不会自动解除。
-- 本地规则基线只解析有限中文词句和明确表单参数。Agent模式由模型选择工具；两种模式都保留确定性边界校验。明确表单值优先，模型不能改写已锁定条件。
-- 规则基线每轮最多3次自动修补；Agent最多8轮决策、12次工具调用。轨迹只列实际操作，模型与规则模式分别标记。受控脚本结果明确标记`protocol_fixture=true`和`verified_live_model=false`。
-- 通过状态只依据几何工具。只检查连通、已有修补桥宽提示、边框等当前支持项，不代表任意位置最窄材料宽度、材料强度或实体装配已验证。
-- 任务及历史版本自动存入本机 `.data/tasks/`。参数JSON包含任务状态、当前参数、版本摘要、工具轨迹和几何摘要。当前未实现工程JSON导入恢复功能。
-- 导出SVG或打印时重新检查参数、几何与保存摘要；未通过或不一致的版本不会作为通过纸样导出。
-
-## 验证
-
-```sh
-.venv/bin/python -m pytest tests/test_api.py -q
-.venv/bin/python -m pytest tests/test_agent.py -q
-npm test
-node --check web/app.js
-.venv/bin/python tools/check_agent.py
-.venv/bin/python tools/evaluate_briefs.py
-```
-
-现有33项Python和3项Node检查覆盖真实几何、保护区、显式确认、锁定条件、需求与范围、导出复算，以及真实ReActAgent受控HTTP协议闭环、跳过检查/放宽约束的反例和错误脱敏。另有30条规则开发回归用例、单次MiMo工具闭环和3条真实模型开发场景。它们不是独立留出集，也不代表通用成功率。测试记录见 `VALIDATION.md`。
-
-## 项目结构
-
-- `web/`：本地网页，由Luna实现并参与接口核对。
-- `wenzao/`：FastAPI服务、规则流程、任务存储、Node工具连接。
-- `wenzao/jiuwen.py`、`agent_tools.py`、`settings.py`：实际ReActAgent集成、受约束工具和模型配置。
-- `geometry/core.js`：从原纹造工坊复制的几何模块快照，未修改原项目；来源摘要见 `geometry/PROVENANCE.json`。
-- `geometry/worker.mjs`：实际几何工具、相对初始版本的保护区检查与预览。
-- `tests/`：几何和接口验证。
-- `.data/`：本机任务数据，不纳入源码。
-
-`docs/`包含技术报告、贡献说明、演示脚本、逐项参赛账本和提交清单；`submission/`包含10页创意PPT、12页答辩PPT、153.02秒演示视频及两个阶段的交付包。演示为真实运行截图整理，使用本机合成旁白并明确省略等待，不是连续录屏。视频核验报告见`evidence/demo-video-report.json`。已核对官网报名、实名认证和“猫猫队（1/5）”；创意包首次于2026-10-28提交；按11月3日统一要求完成自查，仅补正文件名后重新上传完整包。官网最新记录为2026-11-03 10:46:41，初赛2/5次、评分中，包含10页有效创意PPT与完整项目源码。回执见`submission/UPLOAD_RECEIPT.json`。DEMO阶段仍未正式提交，后续等待入围结果。
-
-## 生成本地提交包与视频
-
-执行`.venv/bin/python tools/package_submission.py`生成创意包，增加`--stage demo`生成包含原型源码、视频、答辩PPT和技术报告的DEMO候选包。脚本排除本机密钥、任务目录和依赖安装目录，检查秘密字符串、文件哈希及ZIP完整性。DEMO包名为本地预备命名，晋级后按官网最新要求核对。已提交的创意包已按实际字节冻结；按11月3日统一要求，最新上传文件名为`openJiuwen创新大赛创意作品_猫猫队.zip`，完整包内容及SHA-256与首次提交相同。上传后更新的本地文档和回执未倒填入已提交ZIP。
-
-视频制作工具不是启动原型的依赖。复现视频需macOS、已安装的Tingting中文语音、STHeiti字体，以及`requirements-video.txt`所列Pillow/imageio-ffmpeg。输入为`docs/DEMO_VIDEO_PLAN.json`及其引用的实际截图、答辩第9页渲染图；制作工具位于`tools/build_demo_video.py`。该工具不会调用模型或读取`.env`，也不能替代现场演示。
-
-## 来源与贡献
-
-几何基础来自用户本地纹造工坊，不把已有算法作为新增原创贡献。项目按Apache-2.0准备，许可证见`LICENSE`；第三方保留上游许可。依赖与AI协作见`THIRD_PARTY.md`。旧项目复用、AI协作及依赖统计口径的赛事认定仍需组委会确认；未自动发布源码或上传比赛。
+本项目采用 [Apache-2.0](LICENSE) 许可协议。第三方依赖说明见 [THIRD_PARTY.md](THIRD_PARTY.md)，六棱纹样既有公式复用边界见 [geometry/PROVENANCE.json](geometry/PROVENANCE.json)。
