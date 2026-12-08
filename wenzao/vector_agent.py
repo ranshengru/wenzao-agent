@@ -130,6 +130,7 @@ class VectorToolSession:
             "elements": self.elements,
         })
         self.task["_result"] = res
+        self.task["elements"] = deepcopy(self.elements)
         self.task["analysis"] = res["analysis"]
         self.task["preview_svg"] = res["preview_svg"]
         self.task["snapshot_sha256"] = res["snapshot_sha256"]
@@ -591,8 +592,16 @@ class VectorAgentEngine:
         except Exception:
             ai_ok = False
             task["status"] = "error"
-            task["message"] = f"任务 {task['id'][:8]} (v1) 执行超时或失败，未标记为通过；请重试或切换 2D 手动编辑。"
-            task["failed_attempt"] = {"attempted_version": 1, "error": "模型调用超时或中断", "request": task["request"], "can_retry": True}
+            task["elements"] = deepcopy(session.elements)
+            task["message"] = f"初稿未完成（任务 {task['id'][:8]}），你的描述已保留，可以直接重试。"
+            task["failed_attempt"] = {
+                "attempted_version": 1,
+                "baseline_version": 0,
+                "is_first_draft": True,
+                "error": "初稿生成超时，你的描述已完整保留；可直接点重试，或对已画出的部分做微调。",
+                "request": task["request"],
+                "can_retry": True,
+            }
             session._trace("agent_error", "Agent 调用失败或超时。")
         duration_s = round(time.monotonic() - started, 3)
         task["agent"]["tool_calls"] = session.calls
