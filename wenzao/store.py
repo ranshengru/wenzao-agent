@@ -45,7 +45,7 @@ class TaskStore:
                 raise KeyError(task_id)
             path.unlink()
 
-    def list_by_product(self, product_type: str, limit: int = 30):
+    def list_by_product(self, product_type: str, limit: int = 30, client_id: str | None = None):
         with self.lock:
             items = []
             for p in self.directory.glob("*.json"):
@@ -55,7 +55,10 @@ class TaskStore:
                     data = json.loads(p.read_text(encoding="utf-8"))
                 except Exception:
                     continue
-                if data.get("product_type") == product_type:
-                    items.append(data)
+                if data.get("product_type") != product_type:
+                    continue
+                if client_id and data.get("client_id") != client_id:
+                    continue
+                items.append(data)
             items.sort(key=lambda d: d.get("updated_at") or d.get("created_at") or "", reverse=True)
             return items[:limit]

@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 import html
 import json
 import os
+import re
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -20,7 +21,7 @@ from .ops import OpsMonitor
 from .rate_limit import AgentQuotaExceeded, AgentRateLimiter
 from .settings import ModelSettings, framework_status
 from .store import TaskStore
-from .vector_agent import VectorAgentEngine
+from .vector_agent import VectorAgentEngine, get_progress
 
 load_dotenv(ROOT / ".env", override=False)
 
@@ -100,12 +101,14 @@ class CreateVectorTask(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     request: str = Field(min_length=1, max_length=2000)
     title: str | None = Field(default=None, max_length=80)
+    shape: str = Field(default="hexagon", min_length=1, max_length=32)
     paper_grade: Literal["120g", "180g", "250g"] = "180g"
     height: float = Field(default=200.0, ge=100, le=300)
     width: float = Field(default=100.0, ge=60, le=180)
     lock_structure: StrictBool = True
     elements: list[dict] = Field(default_factory=list)
     protected_element_ids: list[str] = Field(default_factory=list)
+    progress_id: str | None = Field(default=None, max_length=64)
 
 
 class ReviseVectorTask(BaseModel):
@@ -113,6 +116,7 @@ class ReviseVectorTask(BaseModel):
     request: str = Field(min_length=1, max_length=2000)
     target_element_id: str | None = Field(default=None, max_length=80)
     paper_grade: Literal["120g", "180g", "250g"] | None = None
+    progress_id: str | None = Field(default=None, max_length=64)
 
 
 class ManualVectorEdit(BaseModel):
@@ -335,49 +339,66 @@ def create_app(data_dir=None, model_settings=None, rate_limiter=None, ops_monito
                 "AI 制版功能当前已由管理员临时暂停维护；你仍可继续使用原版手动工坊（24 种造型）以及已保存草稿的 2D 手动微调与打印。",
             )
 
+    def _client_id(request: Request) -> str | None:
+        raw = (request.headers.get("x-wenzao-client") or "").strip()
+        if raw and re.fullmatch(r"[a-zA-Z0-9_-]{6,64}", raw):
+            return raw
+        return None
+
     @app.get("/api/ops/metrics")
     def ops_metrics():
         return ops.snapshot(quota_status=limiter.status())
 
+    @app.get("/api/vector/progress/{progress_id}")
+    def vector_progress(progress_id: str):
+        return get_progress(progress_id)
+
     @app.get("/api/vector/tasks")
-    def list_vector_tasks(limit: int = Query(default=20, ge=1, le=50)):
-        return {"tasks": vector_engine.list_tasks(limit=limit)}
+    def list_vector_tasks(request: Request, limit: int = Query(default=20, ge=1, le=50)):
+        return {"tasks": vector_engine.list_tasks(limit=limit, client_id=_client_id(request))}
 
     @app.get("/api/vector/tasks/{task_id}")
-    def get_vector_task(task_id: str):
-        return vector_engine.get_task(task_id)
+    def get_vector_task(task_id: str, request: Request):
+        return vector_engine.get_task(task_id, client_id=_client_id(request))
 
     @app.delete("/api/vector/tasks/{task_id}")
-    def delete_vector_task(task_id: str):
-        vector_engine.delete_task(task_id)
+    def delete_vector_task(task_id: str, request: Request):
+        vector_engine.delete_task(task_id, client_id=_client_id(request))
         return {"ok": True, "deleted_id": task_id}
+
+    @app.post("/api/vector/tasks/preset", status_code=201)
+    def create_vector_preset(payload: CreateVectorTask, request: Request):
+        try:
+            return vector_engine.create_preset(payload.model_dump(), client_id=_client_id(request))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.post("/api/vector/tasks", status_code=201)
     def create_vector_task(payload: CreateVectorTask, request: Request):
         _require_ai_enabled()
         limiter.check_and_consume(_client_ip(request))
-        return vector_engine.create(payload.model_dump())
+        return vector_engine.create(payload.model_dump(), client_id=_client_id(request))
 
     @app.post("/api/vector/tasks/{task_id}/revise")
     def revise_vector_task(task_id: str, payload: ReviseVectorTask, request: Request):
         _require_ai_enabled()
         limiter.check_and_consume(_client_ip(request))
         try:
-            return vector_engine.revise(task_id, payload.model_dump(exclude_none=True))
+            return vector_engine.revise(task_id, payload.model_dump(exclude_none=True), client_id=_client_id(request))
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
     @app.patch("/api/vector/tasks/{task_id}/elements")
-    def manual_edit_vector_task(task_id: str, payload: ManualVectorEdit):
+    def manual_edit_vector_task(task_id: str, payload: ManualVectorEdit, request: Request):
         try:
-            return vector_engine.manual_edit(task_id, payload.model_dump(exclude_none=True))
+            return vector_engine.manual_edit(task_id, payload.model_dump(exclude_none=True), client_id=_client_id(request))
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
     @app.post("/api/vector/tasks/{task_id}/rollback/{target_version}")
-    def rollback_vector_task(task_id: str, target_version: int):
+    def rollback_vector_task(task_id: str, target_version: int, request: Request):
         try:
-            return vector_engine.rollback(task_id, target_version)
+            return vector_engine.rollback(task_id, target_version, client_id=_client_id(request))
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
@@ -386,10 +407,16 @@ def create_app(data_dir=None, model_settings=None, rate_limiter=None, ops_monito
         task_id: str,
         mode: Literal["full", "trial"] = Query(default="full"),
         expected_sha: str | None = Query(default=None, min_length=6, max_length=64),
+        include_extras: bool = Query(default=True),
     ):
         try:
             _, res = vector_engine.verified_export(task_id, mode=mode, expected_sha=expected_sha)
-            return HTMLResponse(res["trial_print_html"] if mode == "trial" else res["full_print_html"])
+            doc = res["trial_print_html"] if mode == "trial" else res["full_print_html"]
+            if mode == "full" and not include_extras:
+                doc = re.sub(r'<section class="sheet" data-sheet-kind="extra">[\s\S]*?</section>', "", doc)
+                doc = doc.replace("打印 5 页 / 另存 PDF", "打印 2 页外壳 / 另存 PDF")
+                doc = doc.replace("5页完整版 1/5", "外壳纸样 1/2").replace("5页完整版 2/5", "外壳纸样 2/2")
+            return HTMLResponse(doc)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
 

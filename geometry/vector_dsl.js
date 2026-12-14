@@ -271,19 +271,75 @@ function makeWaveRidge(x0, x1, baseY, amplitude, cycles, thickness, phaseDeg = 0
   return [[closeRing([...top, ...bot.reverse()])]];
 }
 
+function sampleEllipticalArc(x1, y1, rxIn, ryIn, phiDeg, largeArcFlag, sweepFlag, x2, y2, steps = 16) {
+  let rx = Math.abs(rxIn);
+  let ry = Math.abs(ryIn);
+  if (rx < 1e-6 || ry < 1e-6 || (Math.abs(x1 - x2) < 1e-6 && Math.abs(y1 - y2) < 1e-6)) {
+    return [[x2, y2]];
+  }
+  const phi = (phiDeg * Math.PI) / 180;
+  const cosP = Math.cos(phi);
+  const sinP = Math.sin(phi);
+  const dx2 = (x1 - x2) / 2;
+  const dy2 = (y1 - y2) / 2;
+  const x1p = cosP * dx2 + sinP * dy2;
+  const y1p = -sinP * dx2 + cosP * dy2;
+  const rx2 = rx * rx;
+  const ry2 = ry * ry;
+  const x1p2 = x1p * x1p;
+  const y1p2 = y1p * y1p;
+  const lam = x1p2 / rx2 + y1p2 / ry2;
+  if (lam > 1) {
+    const s = Math.sqrt(lam);
+    rx *= s;
+    ry *= s;
+  }
+  const rx2s = rx * rx;
+  const ry2s = ry * ry;
+  const num = Math.max(0, rx2s * ry2s - rx2s * y1p2 - ry2s * x1p2);
+  const den = Math.max(1e-9, rx2s * y1p2 + ry2s * x1p2);
+  const coef = (largeArcFlag === sweepFlag ? -1 : 1) * Math.sqrt(num / den);
+  const cxp = (coef * rx * y1p) / ry;
+  const cyp = (-coef * ry * x1p) / rx;
+  const cx = cosP * cxp - sinP * cyp + (x1 + x2) / 2;
+  const cy = sinP * cxp + cosP * cyp + (y1 + y2) / 2;
+  const ang = (ux, uy, vx, vy) => {
+    const dot = ux * vx + uy * vy;
+    const mag = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+    const c = Math.max(-1, Math.min(1, dot / Math.max(1e-9, mag)));
+    return (ux * vy - uy * vx < 0 ? -1 : 1) * Math.acos(c);
+  };
+  const theta1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+  let dTheta = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
+  if (!sweepFlag && dTheta > 0) dTheta -= Math.PI * 2;
+  if (sweepFlag && dTheta < 0) dTheta += Math.PI * 2;
+  const pts = [];
+  for (let s = 1; s <= steps; s++) {
+    const t = theta1 + (dTheta * s) / steps;
+    const px = rx * Math.cos(t);
+    const py = ry * Math.sin(t);
+    pts.push([cosP * px - sinP * py + cx, sinP * px + cosP * py + cy]);
+  }
+  return pts;
+}
+
 /**
- * Deterministic SVG path parser supporting M/m, L/l, H/h, V/v, Q/q, C/c, Z/z.
+ * Deterministic SVG path parser supporting full commands:
+ * M/m, L/l, H/h, V/v, Q/q, T/t, C/c, S/s, A/a, Z/z, plus optional stroke_width ribbon mode.
  */
-export function parseSvgPathToPolygons(d, curveSteps = 12) {
-  const tokens = String(d || '').match(/[MmLlHhVvQqCcZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [];
+export function parseSvgPathToPolygons(d, curveSteps = 14, strokeWidth = 0) {
+  const tokens = String(d || '').match(/[MmLlHhVvQqTtCcSsAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [];
   let i = 0;
   let cmd = '';
+  let prevCmd = '';
   let cx = 0;
   let cy = 0;
   let sx = 0;
   let sy = 0;
+  let lastCtrlX = 0;
+  let lastCtrlY = 0;
   let current = [];
-  const rings = [];
+  const subpaths = [];
 
   const nextNum = () => {
     if (i >= tokens.length) throw new Error('svg_path 数值不完整');
@@ -291,7 +347,11 @@ export function parseSvgPathToPolygons(d, curveSteps = 12) {
     if (!Number.isFinite(v)) throw new Error(`svg_path 非法数值: ${tokens[i - 1]}`);
     return v;
   };
-  const isCmd = (tok) => /^[MmLlHhVvQqCcZz]$/.test(tok);
+  const isCmd = (tok) => /^[MmLlHhVvQqTtCcSsAaZz]$/.test(tok);
+  const flush = (closed) => {
+    if (current.length >= 2) subpaths.push({ pts: current, closed });
+    current = [];
+  };
 
   while (i < tokens.length) {
     if (isCmd(tokens[i])) {
@@ -302,27 +362,27 @@ export function parseSvgPathToPolygons(d, curveSteps = 12) {
     const rel = cmd === cmd.toLowerCase();
     const upper = cmd.toUpperCase();
     if (upper === 'M') {
-      if (current.length >= 3) rings.push(closeRing(current));
+      flush(false);
       const x = nextNum() + (rel ? cx : 0);
       const y = nextNum() + (rel ? cy : 0);
       cx = sx = x;
       cy = sy = y;
       current = [[cx, cy]];
+      prevCmd = upper;
       cmd = rel ? 'l' : 'L';
     } else if (upper === 'L') {
-      const x = nextNum() + (rel ? cx : 0);
-      const y = nextNum() + (rel ? cy : 0);
-      cx = x;
-      cy = y;
+      cx = nextNum() + (rel ? cx : 0);
+      cy = nextNum() + (rel ? cy : 0);
       current.push([cx, cy]);
+      prevCmd = upper;
     } else if (upper === 'H') {
-      const x = nextNum() + (rel ? cx : 0);
-      cx = x;
+      cx = nextNum() + (rel ? cx : 0);
       current.push([cx, cy]);
+      prevCmd = upper;
     } else if (upper === 'V') {
-      const y = nextNum() + (rel ? cy : 0);
-      cy = y;
+      cy = nextNum() + (rel ? cy : 0);
       current.push([cx, cy]);
+      prevCmd = upper;
     } else if (upper === 'Q') {
       const qx = nextNum() + (rel ? cx : 0);
       const qy = nextNum() + (rel ? cy : 0);
@@ -333,8 +393,26 @@ export function parseSvgPathToPolygons(d, curveSteps = 12) {
         const u = 1 - t;
         current.push([u * u * cx + 2 * u * t * qx + t * t * x, u * u * cy + 2 * u * t * qy + t * t * y]);
       }
+      lastCtrlX = qx;
+      lastCtrlY = qy;
       cx = x;
       cy = y;
+      prevCmd = upper;
+    } else if (upper === 'T') {
+      const qx = (prevCmd === 'Q' || prevCmd === 'T') ? 2 * cx - lastCtrlX : cx;
+      const qy = (prevCmd === 'Q' || prevCmd === 'T') ? 2 * cy - lastCtrlY : cy;
+      const x = nextNum() + (rel ? cx : 0);
+      const y = nextNum() + (rel ? cy : 0);
+      for (let s = 1; s <= curveSteps; s++) {
+        const t = s / curveSteps;
+        const u = 1 - t;
+        current.push([u * u * cx + 2 * u * t * qx + t * t * x, u * u * cy + 2 * u * t * qy + t * t * y]);
+      }
+      lastCtrlX = qx;
+      lastCtrlY = qy;
+      cx = x;
+      cy = y;
+      prevCmd = upper;
     } else if (upper === 'C') {
       const x1 = nextNum() + (rel ? cx : 0);
       const y1 = nextNum() + (rel ? cy : 0);
@@ -350,20 +428,65 @@ export function parseSvgPathToPolygons(d, curveSteps = 12) {
           u * u * u * cy + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y,
         ]);
       }
+      lastCtrlX = x2;
+      lastCtrlY = y2;
       cx = x;
       cy = y;
+      prevCmd = upper;
+    } else if (upper === 'S') {
+      const x1 = (prevCmd === 'C' || prevCmd === 'S') ? 2 * cx - lastCtrlX : cx;
+      const y1 = (prevCmd === 'C' || prevCmd === 'S') ? 2 * cy - lastCtrlY : cy;
+      const x2 = nextNum() + (rel ? cx : 0);
+      const y2 = nextNum() + (rel ? cy : 0);
+      const x = nextNum() + (rel ? cx : 0);
+      const y = nextNum() + (rel ? cy : 0);
+      for (let s = 1; s <= curveSteps; s++) {
+        const t = s / curveSteps;
+        const u = 1 - t;
+        current.push([
+          u * u * u * cx + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x,
+          u * u * u * cy + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y,
+        ]);
+      }
+      lastCtrlX = x2;
+      lastCtrlY = y2;
+      cx = x;
+      cy = y;
+      prevCmd = upper;
+    } else if (upper === 'A') {
+      const rx = nextNum();
+      const ry = nextNum();
+      const rot = nextNum();
+      const large = nextNum() ? 1 : 0;
+      const sweep = nextNum() ? 1 : 0;
+      const x = nextNum() + (rel ? cx : 0);
+      const y = nextNum() + (rel ? cy : 0);
+      const arcPts = sampleEllipticalArc(cx, cy, rx, ry, rot, large, sweep, x, y, curveSteps);
+      for (const pt of arcPts) current.push(pt);
+      cx = x;
+      cy = y;
+      prevCmd = upper;
     } else if (upper === 'Z') {
-      if (current.length >= 3) rings.push(closeRing(current));
-      current = [];
+      flush(true);
       cx = sx;
       cy = sy;
+      prevCmd = upper;
       cmd = '';
     }
   }
-  if (current.length >= 3) rings.push(closeRing(current));
-  if (!rings.length) return [];
-  // Normalize via union so overlapping or opposite-wound subpaths produce clean MultiPolygon
-  return rings.map((r) => [r]).reduce((acc, poly) => (acc.length ? clipping.union(acc, [poly]) : [poly]), []);
+  flush(false);
+  if (!subpaths.length) return [];
+  const polys = [];
+  for (const sp of subpaths) {
+    if (strokeWidth > 0) {
+      const rib = makeRibbon(sp.pts, strokeWidth, sp.closed);
+      if (rib.length) polys.push(rib);
+    } else if (sp.pts.length >= 3) {
+      polys.push([[closeRing(sp.pts)]]);
+    }
+  }
+  if (!polys.length) return [];
+  return polys.reduce((acc, mp) => (acc.length ? clipping.union(acc, mp) : mp), []);
 }
 
 // --- Built-in geometric vector glyphs for stencil_text (normalized 0..1 box) ---
@@ -476,7 +599,45 @@ function buildElementMultiPoly(el, paper) {
     if (!Array.isArray(el.points) || el.points.length < 3) throw new Error(`polygon ${el.id} 至少需要 3 个顶点`);
     mp = [[closeRing(el.points.map(([x, y]) => [Number(x), Number(y)]))]];
   } else if (t === 'svg_path') {
-    mp = parseSvgPathToPolygons(el.d, el.curve_steps || 12);
+    mp = parseSvgPathToPolygons(el.d, el.curve_steps || 14, Number(el.stroke_width || 0));
+  } else if (t === 'svg_motif') {
+    // Standard 0..100 local SVG canvas mapped cleanly into a lamp face safe zone
+    const vb = Array.isArray(el.viewbox) && el.viewbox.length === 4 ? el.viewbox.map(Number) : [0, 0, 100, 100];
+    const [vx, vy, vw, vh] = vb;
+    const face = Number(el.face ?? 2);
+    const defaultCx = face === 1 ? 30 : face === 3 ? 120 : 75;
+    const maxSafeW = face === 2 ? 40 : 30;
+    const targetCx = Number(el.cx ?? defaultCx);
+    const targetCy = Number(el.cy ?? el.y_center ?? 100);
+    const sizeMm = Math.min(maxSafeW, Math.max(8, Number(el.size_mm ?? (face === 2 ? 38 : 26))));
+    const scale = sizeMm / Math.max(1e-3, Math.max(vw, vh));
+    const vcx = vx + vw / 2;
+    const vcy = vy + vh / 2;
+    const mapLocal = (localMp) =>
+      (localMp || []).map((poly) =>
+        poly.map((ring) => ring.map(([lx, ly]) => [targetCx + (lx - vcx) * scale, targetCy + (ly - vcy) * scale])),
+      );
+    let combined = [];
+    for (const part of el.parts || []) {
+      const pt = part.type || 'path';
+      let pmp = [];
+      if (pt === 'path') pmp = parseSvgPathToPolygons(part.d, 14, Number(part.stroke_width || 0));
+      else if (pt === 'circle') pmp = makeCircle(Number(part.cx), Number(part.cy), Number(part.r), 28);
+      else if (pt === 'ellipse') pmp = makeEllipse(Number(part.cx), Number(part.cy), Number(part.rx), Number(part.ry), 28);
+      else if (pt === 'rect') pmp = makeRect(Number(part.x), Number(part.y), Number(part.w), Number(part.h));
+      else if (pt === 'polygon' && Array.isArray(part.points) && part.points.length >= 3) {
+        pmp = [[closeRing(part.points.map(([x, y]) => [Number(x), Number(y)]))]];
+      } else if (pt === 'line') {
+        pmp = makeCapsuleSegment([Number(part.x1), Number(part.y1)], [Number(part.x2), Number(part.y2)], Number(part.stroke_width || 5));
+      }
+      if (!pmp.length) continue;
+      if (part.op === 'subtract') {
+        combined = combined.length ? clipping.difference(combined, pmp) : combined;
+      } else {
+        combined = combined.length ? clipping.union(combined, pmp) : pmp;
+      }
+    }
+    mp = mapLocal(combined);
   } else if (t === 'polyline_smooth') {
     const sampled = sampleSmoothPolyline(el.points || [], Boolean(el.closed), el.steps_per_seg || 8);
     if (el.filled && el.closed) {
@@ -487,7 +648,11 @@ function buildElementMultiPoly(el, paper) {
   } else if (t === 'arc_band') {
     mp = makeArcBand(el.cx, el.cy, el.r_outer, el.r_inner, el.start_deg ?? 0, el.end_deg ?? 180, el.steps || 32);
   } else if (t === 'wave_ridge') {
-    mp = makeWaveRidge(el.x0, el.x1, el.base_y, el.amplitude ?? 10, el.cycles ?? 2, el.thickness ?? 6, el.phase_deg ?? 0);
+    const x0 = Number(el.x0 ?? el.start_x ?? 10);
+    const x1 = Number(el.x1 ?? el.end_x ?? (el.coord_space === 'panorama' ? 290 : 140));
+    const baseY = Number(el.base_y ?? el.y ?? 166);
+    const cycles = Number(el.cycles ?? (el.wavelength ? Math.max(1, Math.abs(x1 - x0) / Math.max(10, Number(el.wavelength))) : 2.5));
+    mp = makeWaveRidge(x0, x1, baseY, Number(el.amplitude ?? 10), cycles, Number(el.thickness ?? 6), Number(el.phase_deg ?? 0));
   } else if (t === 'bridge_segment') {
     const w = Number(el.width_mm ?? paper.min_bridge_mm);
     mp = makeCapsuleSegment(el.p1, el.p2, w);
@@ -676,7 +841,11 @@ function multiPolyToSvgPath(mp) {
     .join(' ');
 }
 
-function buildPreviewSvg(sheetA, sheetWidth, height, dfmOverlay, snapshotSha) {
+function escAttr(v) {
+  return String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function buildPreviewSvg(sheetA, sheetWidth, height, dfmOverlay, snapshotSha, elementMetaA = []) {
   const faceW = sheetWidth / 3;
   const f1 = faceW;
   const f2 = faceW * 2;
@@ -698,6 +867,28 @@ function buildPreviewSvg(sheetA, sheetWidth, height, dfmOverlay, snapshotSha) {
     .map((h) => `<line x1="${h.p1[0]}" y1="${h.p1[1]}" x2="${h.p2[0]}" y2="${h.p2[1]}" stroke="#d94a38" stroke-width="1.6"/>`)
     .join('');
 
+  const cutMeta = (elementMetaA || []).filter(
+    (m) => m && m.op !== 'bridge' && Array.isArray(m.bbox) && m.bbox[2] > m.bbox[0] && m.bbox[3] > m.bbox[1],
+  );
+  const groupedElements = cutMeta.length
+    ? cutMeta
+        .map((m) => {
+          const pad = 2.5;
+          const x = rnd(m.bbox[0] - pad);
+          const y = rnd(m.bbox[1] - pad);
+          const w = rnd(m.bbox[2] - m.bbox[0] + pad * 2);
+          const h = rnd(m.bbox[3] - m.bbox[1] + pad * 2);
+          const cx = rnd((m.bbox[0] + m.bbox[2]) / 2);
+          const cy = rnd((m.bbox[1] + m.bbox[3]) / 2);
+          const elPath = multiPolyToSvgPath(m.mp || []);
+          return `<g class="wz-el-group" data-el-id="${escAttr(m.id)}" data-el-label="${escAttr(m.label || m.id)}" data-cx="${cx}" data-cy="${cy}">` +
+            `<path d="${elPath}" fill="#232c27" fill-opacity="0.88" fill-rule="evenodd"/>` +
+            `<rect class="wz-el-hit" data-el-id="${escAttr(m.id)}" data-el-label="${escAttr(m.label || m.id)}" x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="transparent" stroke="transparent" stroke-width="1.2"><title>${escAttr(m.label || m.id)}（点击选中微调）</title></rect>` +
+            `</g>`;
+        })
+        .join('')
+    : `<path d="${cutPath}" fill="#232c27" fill-opacity="0.86" fill-rule="evenodd"/>`;
+
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${rnd(totalW + 8)} ${rnd(height + 8)}" data-snapshot-sha256="${snapshotSha}">
   <rect x="0" y="0" width="${rnd(sheetWidth)}" height="${rnd(height)}" fill="#f7f3e8" stroke="#24302a" stroke-width="0.9"/>
   <polygon points="${rnd(sheetWidth)},0 ${rnd(totalW)},4 ${rnd(totalW)},${rnd(height - 4)} ${rnd(sheetWidth)},${rnd(height)}" fill="#e6e0d2" stroke="#24302a" stroke-width="0.7"/>
@@ -705,7 +896,7 @@ function buildPreviewSvg(sheetA, sheetWidth, height, dfmOverlay, snapshotSha) {
   <rect x="${rnd(f2 - CREASE_CLEARANCE_MM)}" y="0" width="${CREASE_CLEARANCE_MM * 2}" height="${rnd(height)}" fill="rgba(212,118,52,0.12)"/>
   <line x1="${rnd(f1)}" y1="0" x2="${rnd(f1)}" y2="${rnd(height)}" stroke="#d47634" stroke-width="0.7" stroke-dasharray="3 2"/>
   <line x1="${rnd(f2)}" y1="0" x2="${rnd(f2)}" y2="${rnd(height)}" stroke="#d47634" stroke-width="0.7" stroke-dasharray="3 2"/>
-  <path d="${cutPath}" fill="#232c27" fill-opacity="0.86" fill-rule="evenodd"/>
+  <g class="wz-hit-layer">${groupedElements}</g>
   ${bridgePath ? `<path d="${bridgePath}" fill="#4c8c69" fill-opacity="0.92" fill-rule="evenodd"/>` : ''}
   ${islandOverlays}
   ${creaseOverlays}
@@ -715,36 +906,118 @@ function buildPreviewSvg(sheetA, sheetWidth, height, dfmOverlay, snapshotSha) {
 function buildPrintHtml(title, sheets, sheetWidth, height, paper, snapshotSha, mode) {
   const faceW = sheetWidth / 3;
   const totalW = sheetWidth + GLUE_TAB_MM;
-  const renderPage = (label, holesMp, includeCuts) => {
+  const radius = faceW; // regular hexagon: faceWidth == radius, diagWidth == 2 * faceW
+  const renderShellPage = (pageLabel, sheetId, holesMp, includeCuts) => {
     const cutPath = includeCuts ? multiPolyToSvgPath(holesMp) : '';
-    return `<section class="sheet">
-      <svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
-        <text x="14" y="16" font-size="4.2" fill="#222">纹造智作 SSOT · ${label} · 纸材 ${paper.id} · 快照 ${snapshotSha.slice(0, 12)}</text>
-        <line x1="14" y1="22" x2="114" y2="22" stroke="#111" stroke-width="0.4"/>
-        <text x="14" y="26.5" font-size="3" fill="#555">100 mm 校准线（请以 100% 比例打印并先用尺核对）</text>
-        <g transform="translate(22, 36)">
-          <rect x="0" y="0" width="${rnd(sheetWidth)}" height="${rnd(height)}" fill="none" stroke="#111" stroke-width="0.45"/>
-          <polygon points="${rnd(sheetWidth)},0 ${rnd(totalW)},4 ${rnd(totalW)},${rnd(height - 4)} ${rnd(sheetWidth)},${rnd(height)}" fill="#efefef" stroke="#111" stroke-width="0.35"/>
+    const leftJoint = sheetId === 'A' ? 'J2' : 'J1';
+    const rightJoint = sheetId === 'A' ? 'J1' : 'J2';
+    const nextSheet = sheetId === 'A' ? 'B' : 'A';
+    return `<section class="sheet" data-sheet-kind="shell">
+      <svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="sans-serif">
+        <rect width="210" height="297" fill="#fff"/>
+        <text x="14" y="15" font-size="4.2" font-weight="700" fill="#22352a">纹造智作 · ${pageLabel} · 纸材 ${paper.id} · 快照 ${snapshotSha.slice(0, 12)}</text>
+        <text x="14" y="21" font-size="2.7" fill="#55625a">A4 · 100% 原尺寸 · 实线裁切｜灰色镂空去除｜右侧胶舌保留不剪｜橙虚线只压折不剪断</text>
+        <g transform="translate(22, 38)">
+          <rect x="0" y="0" width="${rnd(sheetWidth)}" height="${rnd(height)}" fill="none" stroke="#22352a" stroke-width="0.45"/>
+          <polygon points="${rnd(sheetWidth)},0 ${rnd(totalW)},4 ${rnd(totalW)},${rnd(height - 4)} ${rnd(sheetWidth)},${rnd(height)}" fill="#ece8dc" stroke="#22352a" stroke-width="0.35"/>
+          <line x1="${rnd(sheetWidth)}" y1="0" x2="${rnd(sheetWidth)}" y2="${rnd(height)}" stroke="#d47634" stroke-width="0.35" stroke-dasharray="2.5 1.8"/>
           <line x1="${rnd(faceW)}" y1="0" x2="${rnd(faceW)}" y2="${rnd(height)}" stroke="#d47634" stroke-width="0.4" stroke-dasharray="3 2"/>
           <line x1="${rnd(faceW * 2)}" y1="0" x2="${rnd(faceW * 2)}" y2="${rnd(height)}" stroke="#d47634" stroke-width="0.4" stroke-dasharray="3 2"/>
-          ${cutPath ? `<path d="${cutPath}" fill="#eaeaea" stroke="#111" stroke-width="0.35" fill-rule="evenodd"/>` : ''}
+          <text x="${rnd(faceW)}" y="6" text-anchor="middle" font-size="2.6" fill="#9a5c28">F1</text>
+          <text x="${rnd(faceW * 2)}" y="6" text-anchor="middle" font-size="2.6" fill="#9a5c28">F2</text>
+          <path d="M5 4v${rnd(height - 8)}M5 4h3M5 ${rnd(height - 4)}h3" fill="none" stroke="#9aa490" stroke-dasharray="1.2 1.4" stroke-width="0.25"/>
+          <text x="9" y="${rnd(height / 2)}" text-anchor="middle" font-size="2.4" fill="#6b776e" transform="rotate(-90 9 ${rnd(height / 2)})">${leftJoint} 接收区 · 胶舌粘在背面</text>
+          <text x="${rnd(sheetWidth + GLUE_TAB_MM / 2)}" y="${rnd(height / 2)}" text-anchor="middle" font-size="2.6" fill="#525d55" transform="rotate(90 ${rnd(sheetWidth + GLUE_TAB_MM / 2)} ${rnd(height / 2)})">${rightJoint} 胶舌 · 粘到 ${nextSheet} 左侧背面</text>
+          <text x="${rnd(sheetWidth / 2)}" y="-5" text-anchor="middle" font-size="3.2" fill="#324b3a">外壳 ${sheetId} · 左接 ${leftJoint} ｜ 右胶舌 ${rightJoint} → ${nextSheet} 左侧 ｜ 内衬 L-${sheetId}</text>
+          ${cutPath ? `<path d="${cutPath}" fill="#dfe4d7" stroke="#22352a" stroke-width="0.35" fill-rule="evenodd"/>` : ''}
         </g>
+        <g stroke="#22352a" stroke-width="0.35"><path d="M14 282H114M14 280V284M114 280V284" fill="none"/></g>
+        <text x="64" y="279" text-anchor="middle" font-size="2.7" fill="#324b3a">100 mm 校准线（打印后先用尺核对，确保未缩印）</text>
       </svg>
     </section>`;
   };
+
+  const renderLinerPage = (pageLabel, sheetId) => {
+    const pad = 12;
+    const lw = sheetWidth - pad * 2;
+    const lh = height - pad * 2;
+    const glueDots = [
+      [pad + 4, pad + 6], [pad + lw / 2, pad + 6], [pad + lw - 4, pad + 6],
+      [pad + 4, pad + lh - 6], [pad + lw / 2, pad + lh - 6], [pad + lw - 4, pad + lh - 6],
+    ]
+      .map(([gx, gy]) => `<circle cx="${rnd(gx)}" cy="${rnd(gy)}" r="1.4" fill="#c79552"/>`)
+      .join('');
+    return `<section class="sheet" data-sheet-kind="extra">
+      <svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="sans-serif">
+        <rect width="210" height="297" fill="#fff"/>
+        <text x="14" y="15" font-size="4.2" font-weight="700" fill="#22352a">纹造智作 · ${pageLabel} · 快照 ${snapshotSha.slice(0, 12)}</text>
+        <text x="14" y="21" font-size="2.7" fill="#55625a">复描到硫酸纸 / 宣纸 / 薄透光纸裁下｜沿 F1、F2 同位预折｜贴在外壳 ${sheetId} 背面（勿遮胶舌）</text>
+        <g transform="translate(22, 38)">
+          <rect x="${pad}" y="${pad}" width="${rnd(lw)}" height="${rnd(lh)}" fill="#f5f1e7" stroke="#22352a" stroke-width="0.4"/>
+          <line x1="${rnd(faceW)}" y1="${pad}" x2="${rnd(faceW)}" y2="${rnd(height - pad)}" stroke="#d47634" stroke-width="0.35" stroke-dasharray="2.5 1.8"/>
+          <line x1="${rnd(faceW * 2)}" y1="${pad}" x2="${rnd(faceW * 2)}" y2="${rnd(height - pad)}" stroke="#d47634" stroke-width="0.35" stroke-dasharray="2.5 1.8"/>
+          <text x="${rnd(faceW)}" y="${pad + 7}" text-anchor="middle" font-size="2.6" fill="#9a5c28">F1</text>
+          <text x="${rnd(faceW * 2)}" y="${pad + 7}" text-anchor="middle" font-size="2.6" fill="#9a5c28">F2</text>
+          ${glueDots}
+          <text x="${rnd(sheetWidth / 2)}" y="${pad - 4}" text-anchor="middle" font-size="3.4" font-weight="700" fill="#22352a">↑ 顶部 / 透光内衬 L-${sheetId}</text>
+          <text x="${rnd(sheetWidth / 2)}" y="${rnd(height / 2 - 4)}" text-anchor="middle" font-size="3.4" fill="#5c6e5c">先沿 F1 / F2 预折，再贴到外壳 ${sheetId} 背面</text>
+          <text x="${rnd(sheetWidth / 2)}" y="${rnd(height / 2 + 4)}" text-anchor="middle" font-size="2.7" fill="#758474">棕金点示意周边少量点胶位置；折线与左右接缝区留空</text>
+          <text x="${rnd(sheetWidth / 2)}" y="${rnd(height / 2 + 12)}" text-anchor="middle" font-size="2.5" fill="#758474">尺寸：${rnd(lw)} × ${rnd(lh)} mm（已相对外壳四周内缩 ${pad} mm）</text>
+        </g>
+        <g stroke="#22352a" stroke-width="0.35"><path d="M14 282H114M14 280V284M114 280V284" fill="none"/></g>
+        <text x="64" y="279" text-anchor="middle" font-size="2.7" fill="#324b3a">100 mm 校准线</text>
+      </svg>
+    </section>`;
+  };
+
+  const renderGuidePage = (pageLabel) => {
+    const cx = 105;
+    const cy = 98;
+    const verts = Array.from({ length: 6 }, (_, i) => [
+      rnd(cx + radius * Math.cos((i * Math.PI) / 3)),
+      rnd(cy + radius * Math.sin((i * Math.PI) / 3)),
+    ]);
+    const hexD = verts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]} ${p[1]}`).join(' ') + 'Z';
+    return `<section class="sheet" data-sheet-kind="extra">
+      <svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="sans-serif">
+        <rect width="210" height="297" fill="#fff"/>
+        <text x="14" y="15" font-size="4.2" font-weight="700" fill="#22352a">纹造智作 · ${pageLabel} · 快照 ${snapshotSha.slice(0, 12)}</text>
+        <text x="14" y="21" font-size="2.7" fill="#55625a">不用裁下｜按 100% 打印后平放桌面｜仅辅助检查六个角对齐与成品 LED 居中</text>
+        <path d="${hexD}" fill="#f5f1e7" stroke="#22352a" stroke-width="0.5"/>
+        <circle cx="${cx}" cy="${cy}" r="16" fill="#fff3d4" stroke="#b67d3b" stroke-dasharray="2 1.5" stroke-width="0.35"/>
+        <text x="${cx}" y="${cy - 1.5}" text-anchor="middle" font-size="3.1" fill="#4c3e2a">成品电池 LED</text>
+        <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="2.5" fill="#7c694c">中心放置示意</text>
+        <text x="${rnd(cx + radius + 5)}" y="${cy + 1}" font-size="3.2" font-weight="700" fill="#22352a">J1 接缝</text>
+        <text x="${rnd(cx - radius - 5)}" y="${cy + 1}" text-anchor="end" font-size="3.2" font-weight="700" fill="#22352a">J2 闭合缝</text>
+        <line x1="${rnd(cx - radius)}" y1="160" x2="${rnd(cx + radius)}" y2="160" stroke="#22352a" stroke-width="0.3"/>
+        <text x="105" y="167" text-anchor="middle" font-size="3.1" fill="#22352a">对角宽 ${rnd(radius * 2)} mm · 每边 ${rnd(faceW)} mm · 高 ${rnd(height)} mm</text>
+        <g font-size="3.3" fill="#324b3a">
+          <text x="16" y="188" font-weight="700">快速组装步骤：</text>
+          <text x="16" y="198">1. 裁下外壳 A、B 的外轮廓与镂空，保留右侧灰色胶舌，沿 F1 / F2 轻压折成 120°。</text>
+          <text x="16" y="208">2. 将透光内衬 L-A、L-B 复描到薄透光纸裁下，同位预折后贴在外壳 A、B 背面。</text>
+          <text x="16" y="218">3. 先把 A 右侧 J1 胶舌粘到 B 左侧背面；再把 B 右侧 J2 胶舌粘回 A 左侧背面闭合。</text>
+          <text x="16" y="228">4. 将六棱灯罩六个角对齐本页六边形，待胶干定型后罩在独立电池 LED 上即可点亮。</text>
+          <text x="16" y="244" font-size="2.9" fill="#6b776e">安全提示：本定位图仅辅助对齐，不是底座；请使用低温电池 LED，勿用明火或高温灯泡。</text>
+        </g>
+        <g stroke="#22352a" stroke-width="0.35"><path d="M14 282H114M14 280V284M114 280V284" fill="none"/></g>
+        <text x="64" y="279" text-anchor="middle" font-size="2.7" fill="#324b3a">100 mm 校准线</text>
+      </svg>
+    </section>`;
+  };
+
   const pages =
     mode === 'trial'
-      ? [renderPage('2页试折版 · 外壳 A（无镂空）', [], false), renderPage('2页试折版 · 外壳 B（无镂空）', [], false)]
+      ? [renderShellPage('2页试折版 · 外壳 A（无镂空）', 'A', [], false), renderShellPage('2页试折版 · 外壳 B（无镂空）', 'B', [], false)]
       : [
-          renderPage('5页完整版 1/5 · 外壳 A', sheets.A.holes, true),
-          renderPage('5页完整版 2/5 · 外壳 B', sheets.B.holes, true),
-          renderPage('5页完整版 3/5 · 内衬 L-A', [], false),
-          renderPage('5页完整版 4/5 · 内衬 L-B', [], false),
-          renderPage('5页完整版 5/5 · 桌面定位参考', [], false),
+          renderShellPage('5页完整版 1/5 · 外壳 A', 'A', sheets.A.holes, true),
+          renderShellPage('5页完整版 2/5 · 外壳 B', 'B', sheets.B.holes, true),
+          renderLinerPage('5页完整版 3/5 · 透光内衬 L-A', 'A'),
+          renderLinerPage('5页完整版 4/5 · 透光内衬 L-B', 'B'),
+          renderGuidePage('5页完整版 5/5 · 桌面六边形定位图'),
         ];
   return `<!doctype html><html lang="zh-CN" data-snapshot-sha256="${snapshotSha}" data-export-mode="${mode}"><meta charset="utf-8"><title>${title}</title>
-<style>@page{size:A4;margin:0}body{margin:0;background:#eee;font-family:system-ui}.bar{max-width:780px;margin:16px auto;padding:12px 16px;background:#fff}.sheet{width:210mm;height:297mm;background:#fff;margin:10px auto;break-after:page}.sheet:last-child{break-after:auto}@media print{.bar{display:none}body{background:#fff}.sheet{margin:0}}</style>
-<div class="bar"><strong>${title}</strong> · 快照 <code>${snapshotSha.slice(0, 12)}</code> · <button onclick="window.print()">打印</button></div>
+<style>@page{size:A4;margin:0}body{margin:0;background:#e8e5dc;font-family:system-ui,sans-serif;color:#22352a}.bar{max-width:780px;margin:16px auto;padding:14px 18px;background:#fffdf8;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:8px}.bar button{padding:9px 18px;background:#2c523b;color:#fff6e5;border:0;border-radius:6px;cursor:pointer;font-size:14px}.sheet{width:210mm;height:297mm;background:#fff;margin:12px auto;box-shadow:0 4px 18px rgba(0,0,0,.08);break-after:page}.sheet:last-child{break-after:auto}@media print{.bar{display:none}body{background:#fff}.sheet{margin:0;box-shadow:none}}</style>
+<div class="bar"><div><strong>${title}</strong> · 纸材 ${paper.id} · 快照 <code>${snapshotSha.slice(0, 12)}</code></div><button onclick="window.print()">打印 5 页 / 另存 PDF</button></div>
 ${pages.join('')}</html>`;
 }
 
@@ -1031,7 +1304,7 @@ export function evaluateVectorDesign(payload) {
     snapshot_sha256: snapshotSha,
     sheets: sheetsOut,
     dfm_overlay: dfmOverlay,
-    preview_svg: buildPreviewSvg(sheetsOut.A, sheetWidth, height, dfmOverlay, snapshotSha),
+    preview_svg: buildPreviewSvg(sheetsOut.A, sheetWidth, height, dfmOverlay, snapshotSha, sheetData.A.meta),
     trial_print_html: trialReady ? buildPrintHtml('纹造智作 · 2页试折版', sheetsOut, sheetWidth, height, paper, snapshotSha, 'trial') : null,
     full_print_html: fullReady ? buildPrintHtml('纹造智作 · 5页完整版', sheetsOut, sheetWidth, height, paper, snapshotSha, 'full') : null,
     analysis: {
