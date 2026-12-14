@@ -1,0 +1,16 @@
+name: craft-dfm-guard
+display_name: "2D 镂空与纸艺可制造性（DFM）约束门控技能"
+version: 1.0.0
+description: "面向 2D 镂空、纸艺、剪纸、激光切割与包装刀版 Agent 的通用可制造性（DFM）闭环审核、主体语义保护与快照哈希导出门控技能，防止大模型口头自审或擅自放宽硬约束。"
+author: "猫猫队 (Wenzao Agent Team)"
+license: Apache-2.0
+tags:
+  - dfm
+  - guard
+  - paper-craft
+  - laser-cut
+  - skill
+  - openjiuwen
+runtime:
+  type: skill
+  entrypoint: SKILL.md
