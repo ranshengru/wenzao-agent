@@ -14,12 +14,11 @@
     "paper-craft",
     "laser-cut",
     "geometry-audit",
-    "mcp",
-    "openjiuwen"
+    "mcp"
   ],
   "integration": {
     "type": "stdio-mcp",
-    "config_file": "mcp.json",
+    "file": "mcp.json",
     "entrypoint": "python -m mcp_server.paper_craft_dfm_mcp"
   },
   "icon": "icon.png",
