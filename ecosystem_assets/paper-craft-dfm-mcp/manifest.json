@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "package_type": "mcp",
+  "id": "paper-craft-dfm-mcp",
   "name": "paper-craft-dfm-mcp",
   "display_name": "纸艺与平面激光切割 DFM 几何审计器 (Paper-Craft DFM MCP)",
   "version": "1.0.0",
