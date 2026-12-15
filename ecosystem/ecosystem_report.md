@@ -1,32 +1,75 @@
-# openJiuwen 生态使用与贡献报告
+# openJiuwen 生态使用与贡献说明（纹造智作 · 猫猫队）
 
-## 1. openJiuwen 框架深度使用（`openjiuwen==0.1.21`）
+> **开源仓库**：https://github.com/ranshengru/wenzao-agent  
+> **在线体验**：https://project.zhangtim.cn/workshop/  
+> **openJiuwen 版本**：`openjiuwen==0.1.21`
 
-「纹造智作」主链路并非简单封装大模型对话，而是基于 `openjiuwen==0.1.21` 原生编排与护栏能力构建了确定性可制造性（DFM）审核闭环：
+---
 
-1. **三段式 `Workflow` 编排**（`wenzao/jiuwen.py`）：
-   - `ScopeAndLockComponent`：冻结任务范围、结构尺寸锚点与用户锁定集合；
-   - `DesignReActComponent`：运行 `ReActAgent`，按几何反馈自主决定生成、补桥、微调未锁定参数或调用 `request_confirmation` 挂起；
-   - `IndependentAuditComponent`：在模型结束后独立执行确定性几何复检，决定最终状态与导出放行。
-2. **前置硬拦截 `WenzaoConstraintRail(AgentRail)`**（`wenzao/rails.py`）：
-   - 通过 `await agent.register_rail(rail)` 注册到 `ReActAgent`；
-   - 在 `before_tool_call` 中对企图改写锁定参数、取消结构锁或绕过复检的工具调用，利用 openJiuwen 原生 `ctx.extra["_skip_tool_calls"][tool_call_id] = True` 实施前置硬拦截，使违规工具体执行次数为 `0`（已在红绿对照自动化测试中验证）。
-3. **双门控导出与单次确认令牌**：
-   - 后端独立管理 Gate 0（结构不合法双禁）、Gate 1（2 页无镂空试折版放行）与 Gate 2（5 页完整版放行，校验快照哈希）；
-   - 结构锁冲突签发绑定 `(task_id, baseline_version, target_changes)` 的单次确认令牌，消费后重放返回 HTTP 422。
+## 一、openJiuwen 生态能力深度使用（真实运行在核心主链路）
 
-## 2. 生态资产贡献：`paper-craft-dfm-mcp`
+「纹造智作」并非把 openJiuwen 写在 PPT 里，而是将 `openjiuwen==0.1.21` 的核心编排与护栏机制作为在线服务的**唯一主执行引擎**，覆盖从需求规划、多轮修补到独立终审的完整闭环：
 
-为让任意纸艺、激光切割或平面文创类 Agent 复用确定性 DFM 几何审计能力，我们将几何内核抽象为标准 `stdio-mcp` 服务 `paper-craft-dfm-mcp`：
+| openJiuwen 能力 | 代码位置 | 在主链路承担的核心职责 |
+| --- | --- | --- |
+| **`Workflow`（三阶段有向图）** | `wenzao/vector_agent.py`、`wenzao/jiuwen.py` | 强制将任务拆分为 `ScopeAndLockComponent → DesignReActComponent → IndependentAuditComponent`，确保导出放行权完全归属第三阶段独立确定性审计，杜绝大模型跳过检查口头判通过 |
+| **`ReActAgent` + `LocalFunction` 工具集** | `wenzao/vector_agent.py` | 驱动多轮矢量构图（`compose_vector_design`）、局部增删改（`add_element` / `remove_element` / `nudge_or_scale_element`）、语义桥位选择（`apply_bridge_choice`）与人工确认挂起（`request_confirmation`） |
+| **`AgentRail`（`WenzaoConstraintRail`）** | `wenzao/rails.py` | 通过 `await agent.register_rail(rail)` 注册到 `ReActAgent`；在 `before_tool_call` 中使用 openJiuwen 原生 `ctx.extra["_skip_tool_calls"][tool_call_id] = True` 实施前置硬拦截，违规修改锁定参数或绕过复检时工具体执行次数严格为 `0` |
+| **MCP 标准化工具接口** | `mcp_server/paper_craft_dfm_mcp.py` | 将确定性 2D 几何 DFM 内核封装为标准 `stdio-mcp` 服务，供本系统与社区其他 Agent 跨项目复用 |
 
-- **源码位置**：`mcp_server/paper_craft_dfm_mcp.py`
-- **Agentic Hub 打包目录**：`ecosystem_assets/paper-craft-dfm-mcp/`（包含符合官方规范的 `manifest.json`、`mcp.json`、`icon.png`、`README.md`、`server.py`）
-- **发布包产物**：`evidence/ecosystem/paper-craft-dfm-mcp-1.0.0.zip`（由 `tools/package_mcp_asset.py` 一键生成并校验）
-- **通用性验证（非灯具场景）**：`tests/test_rate_limit_and_non_lamp_mcp.py` 验证了两个完全独立于六棱纸灯的 2D 纸艺场景：
-  1. `50 × 150 mm` 镂空书签环形孤岛检出与合规切口放行；
-  2. `140 × 100 mm` 对折贺卡（中折线 `x = 70 mm`）线段级横切折线拦截（顶点距折线 ≥ 15 mm 仍精准检出 `min_crease_clearance_mm = 0`）与安全区放行。
+### 使用 openJiuwen 编排前后的定量对比效果
+基于开发前封存的 **24 题留出测试集**（`evidence/eval/eval-24-summary.md`，共享同一几何内核与后端门控）：
+- **同模型单轮调用（`oneshot`，无多轮编排）**：可做题准确交付率 **`0/12`**（无法完成“构图 → 审计 → 补桥 → 复检”闭环）；
+- **启用 `openJiuwen Workflow + ReAct + WenzaoConstraintRail`（`multiturn`）**：可做题准确交付率提升至 **`11/12`**，不合格题错放率较本地规则基线从 **`3/12` 降至 `1/12`**，并在评测中实测触发 `2` 次 Rail 硬拦截。
 
-## 3. Agentic Hub 提审状态
+---
 
-- 当前状态：**已完成规范打包与本地端到端验证，待队长通过 GitHub/GitCode OAuth 登录 Agentic Hub 上传提审**。
-- 提审完成后，将在此处补充提交时间、审核状态截图与公开链接（不以提审冒充已上架）。
+## 二、openJiuwen Agentic Hub 生态资产贡献（2 项已提审）
+
+我们将「纹造智作」中最具跨场景复用价值的确定性几何审计引擎与约束门控方法论抽离出来，打包为 **2 项独立可运行资产**，均已于 **2026-12-14** 以 **公开（Public）** 形态上传至 **openJiuwen Agentic Hub** 进入审核队列：
+
+### 资产 1：MCP 连接器 — `paper-craft-dfm-mcp`（v1.0.0）
+- **资产类型**：连接器（`agent-mcp` / `stdio-mcp`）
+- **Agentic Hub `plugin_id`**：`ceb36ccb19e74392a69f32939318bf1a`（当前状态：公开审核中，2026-12-14 提交）
+- **仓库源码与发布包**：`ecosystem_assets/paper-craft-dfm-mcp/`、`mcp_server/paper_craft_dfm_mcp.py`、`evidence/ecosystem/paper-craft-dfm-mcp-1.0.0.zip`
+- **功能与通用复用价值**：
+  - 提供 `audit_2d_cutout_dfm`、`evaluate_hexagon_lamp`、`export_hexagon_print_pack` 3 个标准 MCP 工具；
+  - **不仅限于纸灯**：任意 2D 纸艺镂空、书签、对折贺卡、剪纸、平面激光切割或包装刀版 Agent 均可直接接入，检测布尔连通性（悬空孤岛）、线段级折线安全距、边距与 A4 边界。
+- **独立非灯具场景实测验证**（`tests/test_rate_limit_and_non_lamp_mcp.py`）：
+  1. `50 × 150 mm` 镂空书签环形孤岛精准检出与合规切口放行；
+  2. `140 × 100 mm` 对折贺卡（中折线 `x = 70 mm`）线段级横切折线精准拦截（`min_crease_clearance_mm = 0`）。
+- **调用示例（`mcp.json`）**：
+  ```json
+  {
+    "mcpServers": {
+      "paper-craft-dfm-mcp": {
+        "command": "python",
+        "args": ["-m", "mcp_server.paper_craft_dfm_mcp"],
+        "env": { "PYTHONUNBUFFERED": "1" }
+      }
+    }
+  }
+  ```
+
+### 资产 2：通用技能 — `craft-dfm-guard`（v1.0.0）
+- **资产类型**：Skill（通用智能体技能）
+- **Agentic Hub `plugin_id`**：`1d028e1a708e489aac419b3a1664e5a8`（当前状态：公开审核中，2026-12-14 提交）
+- **仓库源码与发布包**：`ecosystem_assets/craft-dfm-guard/`、`evidence/ecosystem/craft-dfm-guard-1.0.0.zip`
+- **功能与通用复用价值**：
+  - 沉淀了“锁定约束 → 矢量构图 → 确定性审计 → 主体语义保护修补 → 快照哈希导出门控”的标准 5 步规范（`SKILL.md`）；
+  - 附带**零外部依赖的可执行导出门控脚本** `scripts/verify_dfm_gate.py`（输入审计 JSON 与 `expected_sha`，仅在全部硬约束通过且哈希一致时返回退出码 `0`，否则返回退出码 `2` 并列出拒绝原因）以及三档纸材经验阈值参考表 `references/dfm_checklist.md`。
+- **调用示例**：
+  ```bash
+  echo '{"snapshot_sha256":"abc123456","analysis":{"a4_fit":true,"island_count":0,"min_crease_clearance_mm":5.2,"hero_intact":true,"danger_count":0,"full_ready":true}}' \
+    | python3 ecosystem_assets/craft-dfm-guard/scripts/verify_dfm_gate.py --expected-sha abc123
+  ```
+
+---
+
+## 三、openJiuwen 开源社区 Issue / PR 贡献
+
+在深度接入 `openjiuwen==0.1.21` 开发过程中，我们整理了 2 项真实复现的框架改进与兼容性修复提案（完整正文与复现步骤见 [`ecosystem/openjiuwen_issue_pr_drafts.md`](openjiuwen_issue_pr_drafts.md)）：
+1. **Bug fix / Compatibility（PR 提案）**：修复 `openjiuwen/core/common/clients/connector_pool.py:17`（`ConnectorPoolConfig`）与 `http_client.py:22`（`SessionConfig`）在 Pydantic v2.14 下的 `class Config:` 弃用警告，迁移至 `model_config = ConfigDict(...)`；
+2. **Feature / Reliability（Issue 提案）**：建议在 `WorkflowConfig` 中显式支持与长思考模型 `ModelRequestConfig.timeout` 对齐的执行超时参数，并在 `AgentRail.before_tool_call` 中提供一等结构化 `RailDecision / block_reason` 回传契约，方便业务前端区分护栏硬拦截与工具运行错误。
+
+> 注：以上两项社区提案待提交至 `openJiuwen-ai/agent-core` 后，将把实际 GitHub Issue / PR 编号与链接补充回本报告与答辩 PPT。

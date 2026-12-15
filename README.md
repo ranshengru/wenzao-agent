@@ -1,69 +1,103 @@
-# 纹造智作（Wenzao Agent）v1.0.0-demo
+# 纹造智作（Wenzao Agent）
 
-> **首届 openJiuwen 智能体创新大赛** · 参赛团队：**猫猫队**
-> 面向纸艺可制造性（DFM）硬约束审核与自动修补的智能体系统
+> **首届 openJiuwen 智能体创新大赛 · DEMO 决赛作品**  
+> **参赛团队**：猫猫队  
+> **定位**：面向可制造性约束（DFM）的生成式纸艺纸灯设计智能体（Manufacturing-Aware Generative Design Agent）  
+> **在线体验地址**：https://project.zhangtim.cn/workshop/  
+> **开源仓库地址**：https://github.com/ranshengru/wenzao-agent
 
-## 项目简介
+---
 
-「纹造智作」面向不懂 CAD、希望用家用 A4 打印机制作实体纸灯的手作新手与校园活动组织者，基于 **`openjiuwen==0.1.21`** 构建了**三阶段 `Workflow` + `ReActAgent` + `WenzaoConstraintRail` 前置硬拦截 + 确定性 2D 几何内核**的纸艺制版闭环。
+## 一、项目简介
 
-系统默认支持**六棱纸灯**（6 种参数化纹样、2 页试折版 / 5 页完整 A4 打印包），并保留经典**90 × 140 mm 四面纸艺外壳**兼容模式。
+「纹造智作」面向**不懂 CAD、但希望用家用 A4 打印机和普通剪刀制作实体纸灯的手作新手与校园活动组织者**。
 
-### 核心工程特性
+它解决了一个**纯大模型与传统参数化脚本都无法单独解决的真实痛点**：
+- **纯大模型直接画图必翻车**：生成的镂空图案往往包含一剪就脱落的悬空孤岛（Stranded Islands）、横切折线的刀口、过窄易撕裂的纸筋，或为了迎合指令擅自改写用户锁定的尺寸与安全红线；
+- **固定模板/表单脚本局限大**：只能调预设滑块，听不懂开放式创意描述（如“小猫在月下钓鱼”“江南夜雨拱桥与远山”），也无法在“保住主体轮廓”与“满足结构可制造性”之间做语义权衡。
 
-1. **三阶段 `Workflow` 编排**（`wenzao/jiuwen.py`）：`ScopeAndLock → DesignReAct → IndependentAudit`，几何放行权完全归属独立确定性审计节点。
-2. **前置硬拦截 `WenzaoConstraintRail`**（`wenzao/rails.py`）：在 `before_tool_call` 中基于 openJiuwen 原生 `_skip_tool_calls` 机制拦停企图修改锁定参数或绕过复检的工具调用（红绿对照测试已验证违规工具体执行 `0` 次）。
-3. **线段级 2D DFM 审计**（`geometry/hexagon_lamp.js`）：逐边检测悬空孤岛、F1/F2 折线 `±4 mm` 禁切带、四周 `14 mm` 禁切带（右侧 `10 mm` 胶舌）、A4 范围及连接桥宽合格线（`≥ 1.8 mm`）。
-4. **双门控导出与单次确认令牌**（`wenzao/server.py`）：
-   - Gate 0：结构不合法或超范围时双版均禁（HTTP 409）；
-   - Gate 1：结构通过且试折复检通过时开放 **2 页无镂空试折版**；
-   - Gate 2：结构与纹样全通过且快照 SHA-256 一致时解锁 **5 页完整版**；
-   - 触及已锁结构尺寸时签发绑定 `(task_id, baseline_version, target_changes)` 的单次确认令牌，重放返回 HTTP 422。
-5. **可复用生态资产 `paper-craft-dfm-mcp`**（`mcp_server/paper_craft_dfm_mcp.py`、`ecosystem_assets/paper-craft-dfm-mcp/`）：标准 `stdio-mcp` 服务，已通过非灯具 2D 镂空书签与对折贺卡 DFM 审计测试。
+因此，「纹造智作」基于 **`openjiuwen==0.1.21`** 构建了**三阶段 `Workflow` + `ReActAgent` + `WenzaoConstraintRail` 前置硬拦截 + 确定性 2D 矢量 DFM 几何内核**的完整闭环，并与「纹造工坊」3D 实时亮灯舞台、24 种可折叠灯身造型、0ms 交互式 2D 微调及 A4 原尺寸打印系统深度打通，实现**“一句话创意 → 3D 亮灯预览 → 可制造性审计与语义修补 → A4 纸样打印与实体折装”**。
 
-## 24 题冻结留出集三路公平评测结果
+---
 
-留出集 `tests/fixtures/eval-holdout-24.json` 在阶段 1 编码前封存（SHA-256：`08a4d335d3abaa345476f22ec238e98e1c9d95eec68543b0862018d187e74e7c`），三组共享同一几何内核与后端双门控，实测模型 `mimo-v2.6-flash`（完整明细见 [`evidence/eval/eval-24-summary.md`](evidence/eval/eval-24-summary.md)）：
+## 二、核心能力与创新点
 
-| 组别 | 预算与编排 | 不合格题错放 (越低越好) | 可做题准确交付 | 该确认题准确追问 | 工具总调用 | 均耗时 (s) |
-| --- | --- | --- | --- | --- | --- | --- |
+1. **通用矢量设计 DSL + 空间规划（突破固定模板上限）**
+   - 底层确定性几何内核（`geometry/vector_dsl.js`）完整支持标准 SVG 路径（`M/L/H/V/Q/T/C/S/A/Z`）、`svg_motif`（0–100 标准局部画布自动映射六面安全区）、数学尺规原语（`wave_ridge`、`arc_band`、`polyline_smooth`）与模板字形（`stencil_text`）。
+   - 前置 `IntentPlanner` 将用户的简短自然语言自动扩写为结构化空间构图蓝图，再由具备思考能力的 `ReActAgent` 生成跨面呼应、六面均衡透光的矢量方案，并结合视觉复核模型（`mimo-v2.6-flash`）审阅剪影观感。
+2. **“审计员只算账、Agent 做语义决策”的清晰边界**
+   - 确定性几何内核负责 5 维 DFM 硬审计（孤岛连通性、线段级 F1/F2 折线 ±4 mm 禁切带、14 mm 胶舌边缘安全距、A4 边界、三档纸材 `120g/180g/250g` 动态桥宽/纸筋下限）并输出合法候选桥位；
+   - openJiuwen Agent 根据用户保护主体/文字的语义意图自主决策补桥位置、平移缩放或局部修改，**严禁通过删除受保护主体骗取绿灯**。
+3. **openJiuwen `v0.1.21` 原生三阶段 `Workflow` + `WenzaoConstraintRail` 前置硬拦截**
+   - 主链路执行 `ScopeAndLockComponent → DesignReActComponent → IndependentAuditComponent`；
+   - `WenzaoConstraintRail(AgentRail)` 在 `before_tool_call` 中通过 openJiuwen 原生 `_skip_tool_calls` 机制拦停企图越权修改锁定约束或绕过复检的调用（自动化红绿对照已验证违规工具体执行次数为 `0`）。
+4. **单一几何真相源（SSOT）与可信打印交付**
+   - 后端一次计算生成 `{holes, retained, dfm_overlay, preview_svg, snapshot_sha256}`，驱动左侧 **3D 实时亮灯**（无 WebGL 时自动降级同版 **2.5D 亮灯示意**）、**2D 实时微调**（`wz-el-group` 0ms 拖拽/缩放预览，点击 `✓ 应用` 后统一回传复检）与 **A4 原尺寸打印**（默认 2 页外壳，按需勾选内衬与定位图，强制校验 `snapshot_sha256` 一致并附带 100 mm 打印校准线）。
+   - 支持**匿名用户工作区隔离**、**版本历史与一键撤销**、**长思考实时进度与断线自动恢复**。
+
+---
+
+## 三、定量评测与对比证据
+
+### 1. 24 题冻结留出集三路公平评测（`evidence/eval/eval-24-summary.md`）
+留出集 `tests/fixtures/eval-holdout-24.json` 在开发前封存（SHA-256：`08a4d335d3abaa345476f22ec238e98e1c9d95eec68543b0862018d187e74e7c`），三组共享同一几何内核与后端门控（实测模型 `mimo-v2.6-flash`）：
+
+| 组别 | 编排与预算 | 不合格题错放（越低越好） | 可做题准确交付 | 该确认题准确追问 | 工具总调用 | 均耗时 (s) |
+| --- | --- | :---: | :---: | :---: | :---: | :---: |
 | `rules` | 本地规则基线（无 LLM） | 3/12 | 11/12 | 4/4 | 0 | 0.04 |
 | `oneshot` | 同模型 + 同工具（`iter=2, calls=3`） | 0/12 | **0/12** | 3/4 | 33 | 7.80 |
 | `multiturn` | openJiuwen Workflow + ReAct + Rail（`iter=8, calls=12`） | **1/12** | **11/12** | 3/4 | 64 | 18.64 |
 
-**核心结论**：
-- **多轮编排不可替代**：同模型在单轮预算（`oneshot`）下无法完成“生成→复检→补桥→再复检→导出”闭环，可做题交付率为 `0/12`；启用多轮 `Workflow + ReAct` 后提升至 `11/12`。
-- **自然语言越界拦截显著优于规则基线**：规则基线在自然语言超 A4 尺寸等用例上出现 `3/12` 错放，`multiturn` 降至 `1/12`（并在评测中实际触发 `2` 次 `WenzaoConstraintRail` 拦截）。
-- **边界诚实披露**：`multiturn` 在 1 道不支持产品类型的边界题（H16）上仍有误放，且在 2 道 1.4 mm 锁定窄桥题（H10/H11）上偏向主动追问确认而非直接停留在试折态（零错放 5 页）。
+### 2. 同图 × 同批合法桥位 × 双语义意图切换对照（`evidence/v2/bridge-choice-contrast.md`）
+同一张缺陷初稿、同一批合法候选桥位、同一 5 维 DFM 门控下，对比确定性规则排序（Baseline 2.5）与 openJiuwen 语义 Agent：
 
-## 快速启动
+| 用户意图 | 期望桥位 | Baseline 2.5（确定性规则） | openJiuwen 语义 Agent |
+| --- | :---: | --- | --- |
+| 意图 A：保住上方拱环轮廓（桥位放下方 `south`） | `south` | 选 `east` · DFM 通过 · **违背意图** | 选 `south` · DFM 通过 · **符合意图**（37.1s） |
+| 意图 B：保住下方题字区域（桥位放上方 `north`） | `north` | 选 `east` · DFM 通过 · **违背意图** | 选 `north` · DFM 通过 · **符合意图**（31.0s） |
 
+---
+
+## 四、openJiuwen 生态贡献
+
+已将核心通用能力抽离为 **2 项独立可复用资产** 并提交至 **openJiuwen Agentic Hub** 公开审核队列（详见 [`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)）：
+1. **MCP 连接器 `paper-craft-dfm-mcp`（v1.0.0）** — `plugin_id: ceb36ccb19e74392a69f32939318bf1a`（`ecosystem_assets/paper-craft-dfm-mcp/`），支持任意 2D 镂空书签、对折贺卡、纸灯与平面激光切割的确定性 DFM 审计。
+2. **通用技能 `craft-dfm-guard`（v1.0.0）** — `plugin_id: 1d028e1a708e489aac419b3a1664e5a8`（`ecosystem_assets/craft-dfm-guard/`），内置标准 DFM 审核规程与零依赖快照哈希导出门控脚本 `verify_dfm_gate.py`。
+3. **社区 Issue/PR 贡献草稿**：基于接入 `openjiuwen v0.1.21` 真实踩坑沉淀的 2 份提案见 [`ecosystem/openjiuwen_issue_pr_drafts.md`](ecosystem/openjiuwen_issue_pr_drafts.md)。
+
+---
+
+## 五、快速启动（本地 / 一键脚本 / Docker）
+
+### 方式 1：一键启动脚本（macOS / Linux）
 ```bash
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-agent.txt fastmcp
-npm ci --ignore-scripts
-cp .env.example .env   # 填写 WENZAO_BASE_URL / WENZAO_API_KEY / WENZAO_MODEL
-python -m wenzao       # 默认监听 http://127.0.0.1:8765
+git clone https://github.com/ranshengru/wenzao-agent.git
+cd wenzao-agent
+cp .env.example .env   # 可选：填写 WENZAO_BASE_URL / WENZAO_API_KEY / WENZAO_MODEL；不填默认规则模式启动
+./start.sh             # 自动创建 .venv、安装依赖并监听 http://127.0.0.1:8767
 ```
 
-或使用 Docker 一键冷启动：
+### 方式 2：Docker 一键冷启动
 ```bash
+cp .env.example .env
 docker compose up --build -d
+curl http://127.0.0.1:8765/api/health
 ```
 
-详细部署、限流配置、MCP 打包与测试命令见 [`docs/deployment.md`](docs/deployment.md)。
+详细配置、公网 Nginx 反代、限流配额与测试命令请见 [`docs/deployment.md`](docs/deployment.md)。
 
-## 仓库目录导航
+---
 
-- `wenzao/`：FastAPI 服务、openJiuwen Workflow/ReAct 编排、`WenzaoConstraintRail`、限流与配额控制
-- `geometry/`：确定性 2D 几何与 DFM 审计引擎（`PROVENANCE.json` 记录既有「纹造工坊」纹样公式复用边界）
-- `web/`：轻量双产品 Web 原型（支持桌面与移动端，显示快照 SHA-256、双门控按钮与单次确认交互）
-- `mcp_server/` & `ecosystem_assets/paper-craft-dfm-mcp/`：可复用 `stdio-mcp` 服务与 Agentic Hub 上传包源码
-- `tests/`：52 项自动化测试（8 项 Node 几何测试 + 44 项 Python 后端/护栏/MCP/限流测试）
-- `docs/`：[架构说明](docs/architecture.md)、[部署指南](docs/deployment.md)、[DEMO 开发计划书](docs/DEMO_PLAN.md)、[验收卡](docs/ACCEPTANCE_CARDS.md)
-- `ecosystem/`：[openJiuwen 生态使用与贡献报告](ecosystem/ecosystem_report.md)
-- `evidence/`：阶段 1 真模型轨迹证据、24 题留出评测原始日志、离线修补前后局部试片
+## 六、仓库目录导航
 
-## 开源许可与复用说明
+- `wenzao/`：FastAPI 服务、openJiuwen Workflow/ReAct 编排、`WenzaoConstraintRail`、用户隔离存储、实时进度与限流控制
+- `geometry/`：确定性 2D 矢量 DSL 与 5 维 DFM 审计引擎（`vector_dsl.js`、`hexagon_lamp.js`、`worker.mjs`）
+- `mcp_server/` & `ecosystem_assets/`：`paper-craft-dfm-mcp` 与 `craft-dfm-guard` 生态资产源码
+- `tests/`：自动化测试集（13 项 Node 几何与矢量 DSL 测试 + Python 后端/护栏/MCP/产品主链测试）
+- `docs/`：[系统架构设计](docs/architecture.md)、[核心技术方案](docs/technical_solution.md)、[部署与运行说明](docs/deployment.md)、[演示视频分镜脚本](docs/DEMO_VIDEO_STORYBOARD.md)
+- `ecosystem/`：[openJiuwen 生态使用与贡献报告](ecosystem/ecosystem_report.md)、[社区 Issue/PR 提案](ecosystem/openjiuwen_issue_pr_drafts.md)
+- `evidence/`：24 题留出评测日志、双语义意图桥位对照记录、Agentic Hub 资产包与试制证据
 
-本项目采用 [Apache-2.0](LICENSE) 许可协议。第三方依赖说明见 [THIRD_PARTY.md](THIRD_PARTY.md)，六棱纹样既有公式复用边界见 [geometry/PROVENANCE.json](geometry/PROVENANCE.json)。
+## 七、开源许可与合规声明
+
+本项目采用 [Apache-2.0](LICENSE) 开源许可。第三方开源依赖与许可清单见 [THIRD_PARTY.md](THIRD_PARTY.md)，六棱纸灯既有静态纹样复用边界说明见 [geometry/PROVENANCE.json](geometry/PROVENANCE.json)。
