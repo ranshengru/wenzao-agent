@@ -28,23 +28,25 @@
 
 我们将「纹造智作」中最具跨场景复用价值的确定性几何审计引擎与约束门控方法论抽离出来，打包为 **2 项独立可运行资产**，均已于 **2026-12-14** 以 **公开（Public）** 形态上传至 **openJiuwen Agentic Hub** 进入审核队列：
 
-### 资产 1：MCP 连接器 — `paper-craft-dfm-mcp`（v1.0.0）
-- **资产类型**：连接器（`agent-mcp` / `stdio-mcp`）
-- **Agentic Hub `plugin_id`**：`ceb36ccb19e74392a69f32939318bf1a`（当前状态：公开审核中，2026-12-14 提交）
-- **仓库源码与发布包**：`ecosystem_assets/paper-craft-dfm-mcp/`、`mcp_server/paper_craft_dfm_mcp.py`、`evidence/ecosystem/paper-craft-dfm-mcp-1.0.0.zip`
+### 资产 1：MCP 连接器 — `paper-craft-dfm-mcp`（v1.1.0，零外部依赖独立版）
+- **资产类型**：连接器（`stdio-mcp`）
+- **Agentic Hub `plugin_id`**：`27c8b9c166ba4085a54ec65a013a0de5`（当前状态：公开审核中，2026-12-18 按审核意见重构为零外部依赖 v1.1.0 重提；原 v1.0.0 审核意见已完整响应并闭环）
+- **仓库源码与发布包**：`ecosystem_assets/paper-craft-dfm-mcp/`、`evidence/ecosystem/paper-craft-dfm-mcp-1.1.0.zip`（SHA-256：`18579ca907d5280393f9ace7d932506e880ba52f3f05ce201b32c4e2c6699316`）
 - **功能与通用复用价值**：
-  - 提供 `audit_2d_cutout_dfm`、`evaluate_hexagon_lamp`、`export_hexagon_print_pack` 3 个标准 MCP 工具；
-  - **不仅限于纸灯**：任意 2D 纸艺镂空、书签、对折贺卡、剪纸、平面激光切割或包装刀版 Agent 均可直接接入，检测布尔连通性（悬空孤岛）、线段级折线安全距、边距与 A4 边界。
-- **独立非灯具场景实测验证**（`tests/test_rate_limit_and_non_lamp_mcp.py`）：
-  1. `50 × 150 mm` 镂空书签环形孤岛精准检出与合规切口放行；
-  2. `140 × 100 mm` 对折贺卡（中折线 `x = 70 mm`）线段级横切折线精准拦截（`min_crease_clearance_mm = 0`）。
+  - **纯 Python 3.10+ 标准库实现、零外部依赖**（无需 `pip install` 或 Node.js，解压后 `python3 server.py` 开箱即用）；
+  - 提供 `audit_2d_cutout_dfm`、`recommend_bridge_placement`、`verify_export_gate` 3 个标准 MCP 工具；
+  - **不仅限于纸灯**：任意 2D 纸艺镂空、书签、对折贺卡、剪纸、平面激光切割或包装刀版 Agent 均可直接接入，检测悬空孤岛、线段级折线安全距、边距与 A4 边界，支持纸材克重桥宽推荐与锁定参数导出门控。
+- **独立非灯具场景实测验证**（`tests/test_rate_limit_and_non_lamp_mcp.py` 及 `server.py` 6 项 stdio 端到端自检）：
+  1. `50 × 150 mm` 镂空书签环形孤岛精准检出（`STRANDED_ISLAND`, `island_count = 1`）；
+  2. `140 × 100 mm` 对折贺卡（中折线 `x = 70 mm`）线段级横切折线精准拦截（`CREASE_INTRUSION`, `min_crease_clearance_mm = 0.0`）；
+  3. 保护上方拱环时的连接桥推荐（自动排除压折线与穿越保护区方向，推荐合法桥位 `south` / `west`）与锁参数漂移拦截（`LOCKED_PARAM_VIOLATION`）。
 - **调用示例（`mcp.json`）**：
   ```json
   {
     "mcpServers": {
       "paper-craft-dfm-mcp": {
-        "command": "python",
-        "args": ["-m", "mcp_server.paper_craft_dfm_mcp"],
+        "command": "python3",
+        "args": ["server.py"],
         "env": { "PYTHONUNBUFFERED": "1" }
       }
     }

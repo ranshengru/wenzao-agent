@@ -1,10 +1,9 @@
 {
   "mcpServers": {
     "paper-craft-dfm-mcp": {
-      "command": "python",
+      "command": "python3",
       "args": [
-        "-m",
-        "mcp_server.paper_craft_dfm_mcp"
+        "server.py"
       ],
       "env": {
         "PYTHONUNBUFFERED": "1"

@@ -1,37 +1,52 @@
 # paper-craft-dfm-mcp
 
-面向 **openJiuwen Agent Core / JiuwenSwarm / Agentic Hub** 的可复用 `stdio-mcp` 几何审计服务，为 2D 纸艺镂空、折叠贺卡、镂空书签、激光切割薄片及六棱纸灯提供确定性可制造性（DFM）检查。
+零外部依赖的 `stdio-mcp` 确定性 2D 几何审计服务，面向 **openJiuwen Agent Core / Agentic Hub** 及任意支持 MCP 协议的智能体框架，为 2D 纸艺镂空、镂空书签、对折贺卡、纸灯展开图及激光切割薄片提供可制造性（DFM）检查。
 
-## 解决什么问题
+## 环境要求（零外部依赖）
 
-大模型直接生成平面切割图案或修改参数时，容易产生三类肉眼难察但裁切必废的问题：
-1. **悬空孤岛（Stranded Islands）**：封闭镂空内部残片未与外框相连，一剪即落；
-2. **压折线 / 跨折线（Crease Intrusion）**：镂空边或连接桥端点虽远离折线，但线段中段横切折线，折叠时撕裂；
-3. **边距 / A4 越界**：侵入胶舌区、外框边距不足或超出家用 A4（210×297 mm）可打印范围。
+- 仅需 **Python 3.10+**（全部基于 Python 标准库实现）
+- **无需 `pip install`，无需 Node.js，无需任何第三方包或网络访问**
+- 解压即可直接运行：`python3 server.py`
 
-本 MCP 服务通过精确 2D 布尔多边形连通性分析和线段级距离检测，返回机器可验证的 JSON 审计结果与快照哈希，帮助任意 Agent 在导出前执行独立几何把关。
-
-## 提供工具
+## 提供工具（与 `server.py` 严格一一对应）
 
 | 工具名 | 适用场景 | 核心输出 |
 | --- | --- | --- |
-| `audit_2d_cutout_dfm` | 通用 2D 镂空（书签、贺卡、薄片、隔断等） | `dfm_passed`, `island_count`, `min_crease_clearance_mm`, `min_margin_mm`, `warnings` |
-| `evaluate_hexagon_lamp` | 六棱纸灯 6 种参数化纹样生成与审计 | `analysis`, `structure_anchor`, `geometry_sha256` |
-| `export_hexagon_print_pack` | 六棱纸灯双门控打印导出（2 页试折 / 5 页完整） | `trial_print_html` / `full_print_html`（未复检通过拒绝 5 页） |
+| `audit_2d_cutout_dfm` | 任意 2D 镂空多边形（书签、贺卡、薄片、纸灯展开图） | `dfm_passed`, `island_count`, `min_crease_clearance_mm`, `min_margin_mm`, `fits_a4`, `warnings`, `geometry_sha256` |
+| `recommend_bridge_placement` | 为悬空孤岛筛选不压折线、不伤主体保护区的连接桥方向 | `recommended_direction`, `valid_directions`, `recommended_bridge_width_mm`, `candidates` |
+| `verify_export_gate` | 导出前核验 DFM 通过状态、快照 SHA-256 一致性与锁定参数零漂移 | `export_allowed`, `gate_code`, `violations` |
 
-## 快速启动
+## 快速启动与自检（开箱即用）
 
-环境要求：Python 3.12+、Node.js 20+（用于确定性多边形布尔内核）。
+### 1. 直接通过标准输入输出（stdio）自检
 
 ```bash
-pip install -r requirements-agent.txt fastmcp
-npm ci --ignore-scripts
-python -m mcp_server.paper_craft_dfm_mcp
+printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+  | python3 server.py
 ```
 
-## 非灯具通用场景调用示例（镂空书签 + 对折贺卡）
+### 2. 在 MCP 客户端中配置（`mcp.json`）
 
-### 1. 镂空书签（50 × 150 mm，检测环形孤岛）
+```json
+{
+  "mcpServers": {
+    "paper-craft-dfm-mcp": {
+      "command": "python3",
+      "args": ["server.py"],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}
+```
+
+## 调用示例
+
+### 示例 1：50 × 150 mm 镂空书签（检出环形悬空孤岛）
+
 ```json
 {
   "sheet_width_mm": 50,
@@ -47,9 +62,11 @@ python -m mcp_server.paper_craft_dfm_mcp
   "require_a4": true
 }
 ```
-预期结果：`dfm_passed: false`、`island_count: 1`（检出书签内部悬空孤岛）。
 
-### 2. 对折贺卡（140 × 100 mm，中折线 x = 70 mm）
+预期返回：`dfm_passed: false`、`island_count: 1`、`warnings[0].code: "STRANDED_ISLAND"`。
+
+### 示例 2：140 × 100 mm 对折贺卡（线段级检出斜向压折线）
+
 ```json
 {
   "sheet_width_mm": 140,
@@ -62,4 +79,21 @@ python -m mcp_server.paper_craft_dfm_mcp
   "min_margin_mm": 8.0
 }
 ```
-预期结果：`dfm_passed: false`、`min_crease_clearance_mm: 0`（即使多边形顶点距离 x=70 mm 均大于 10 mm，线段级检测仍能精准拦截横切折线）。
+
+预期返回：`dfm_passed: false`、`min_crease_clearance_mm: 0.0`、`warnings[0].code: "CREASE_INTRUSION"`（即使全部顶点距 `x=70 mm` 均大于 10 mm，线段级检测仍精准拦截横切折线）。
+
+### 示例 3：保护上方拱环时的连接桥推荐
+
+```json
+{
+  "island_polygon": [[42, 42], [58, 42], [58, 58], [42, 58]],
+  "outer_cutout": [[30, 30], [70, 30], [70, 70], [30, 70]],
+  "fold_lines_x_mm": [72],
+  "paper_grade": "180g",
+  "protected_zones": [
+    {"name": "top_arch", "bbox": [35, 60, 65, 72]}
+  ]
+}
+```
+
+预期返回：`north` 因穿越 `top_arch` 被排除、`east` 因距折线 `x=72 mm` 仅 2 mm 被排除，自动推荐合法桥位（`south` / `west`）。
