@@ -3,18 +3,18 @@
   "package_type": "mcp",
   "id": "paper-craft-dfm-mcp",
   "name": "paper-craft-dfm-mcp",
-  "display_name": "纸艺与平面激光切割 DFM 几何审计器 (Paper-Craft DFM MCP)",
-  "version": "1.1.0",
-  "description": "零外部依赖（纯 Python 3.10+ 标准库）的 2D 纸艺镂空、折叠贺卡、镂空书签与激光切割 DFM 确定性几何审计 MCP 服务。支持悬空孤岛检测、线段级折线/边距安全距审计、A4 边界校核、保护区避让连接桥推荐及快照哈希导出门控。",
+  "display_name": "2D 剪纸与镂空图纸检查工具（防剪断、防撕边）",
+  "version": "1.1.1",
+  "description": "零依赖纯 Python 工具，帮做剪纸、镂空书签、对折贺卡、折纸灯罩或激光切割图纸的 AI 自动检查：有没有一剪就掉的悬空纸片、切口有没有压到折线、有没有超出 A4 纸，还能自动推荐不伤图案的连接桥位置。",
   "author": "猫猫队 (Wenzao Agent Team)",
   "license": "Apache-2.0",
   "homepage": "https://github.com/ranshengru/wenzao-agent",
   "tags": [
-    "dfm",
-    "paper-craft",
-    "laser-cut",
-    "geometry-audit",
-    "zero-dependency",
+    "剪纸",
+    "纸艺",
+    "激光切割",
+    "图纸检查",
+    "零依赖",
     "mcp"
   ],
   "integration": {
@@ -26,32 +26,32 @@
   "tools": [
     {
       "name": "audit_2d_cutout_dfm",
-      "description": "对任意 2D 平面镂空多边形执行悬空孤岛、线段级折线避让、外框边距、胶舌禁切带与 A4 范围审计，并返回快照 SHA-256。"
+      "description": "给 2D 剪纸、书签、贺卡、纸灯或激光切割图纸做体检：查有没有一剪就掉的悬空纸片、切口有没有压到折线或纸边、有没有超出 A4 纸。"
     },
     {
       "name": "recommend_bridge_placement",
-      "description": "为悬空孤岛评估北/南/东/西连接桥候选位，结合纸材克重桥宽（120g/180g/250g）、折线安全距与主体语义保护区返回合法桥位。"
+      "description": "发现会掉落的纸片时，自动从上/下/左/右找一个既不压折线、又不挡住关键图案的纸筋连接位，并按 120g/180g/250g 纸厚选合适桥宽。"
     },
     {
       "name": "verify_export_gate",
-      "description": "导出前门控校验：核验 DFM 审计已通过、几何快照哈希一致且所有用户锁定参数零漂移，任一项不满足即拒绝放行。"
+      "description": "打印或切割前的最后把关：核对图纸已通过体检且用户锁定的尺寸没被偷偷改动，任一项不满足就自动拦下。"
     }
   ],
   "examples": [
     {
       "lang": "zh",
-      "title": "审计 50×150 mm 镂空书签是否存在悬空孤岛",
-      "prompt": "调用 audit_2d_cutout_dfm 检查 50×150 mm 书签的环形镂空多边形，要求边距 ≥ 6 mm，判断是否存在裁切后脱落的悬空孤岛。"
+      "title": "检查一张 50×150 mm 镂空书签会不会一剪就掉",
+      "prompt": "帮我检查一张 50×150 mm 的环形镂空书签，四周留边至少 6 mm，看看中间有没有一剪就掉下来的悬空纸片。"
     },
     {
       "lang": "zh",
-      "title": "审计 140×100 mm 对折贺卡的中线折痕安全距",
-      "prompt": "调用 audit_2d_cutout_dfm 检查 140×100 mm 对折贺卡（x=70 mm 为中折线，要求折线两侧 ≥ 4 mm）上的斜向镂空是否横切折线。"
+      "title": "检查一张对折贺卡的切口有没有压到中间折痕",
+      "prompt": "帮我检查一张 140×100 mm 的对折贺卡（中间 x=70 mm 是折线，两侧至少留 4 mm），看看镂空图案有没有压到折线导致一折就撕。"
     },
     {
       "lang": "zh",
-      "title": "在保护拱环前提下为悬空孤岛推荐连接桥方向",
-      "prompt": "调用 recommend_bridge_placement，指定 180g 纸材并将上方拱环设为 protected_zones，自动筛选不压折线且不破坏拱环的连接桥坐标。"
+      "title": "给会掉落的纸片找一个不挡图案的连接桥位置",
+      "prompt": "这张 180g 卡纸中间有一块悬空纸片，上方是不能破坏的拱门图案，右侧紧挨折线，帮我推荐最合适的纸筋连接位置。"
     }
   ]
 }

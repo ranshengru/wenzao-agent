@@ -13,7 +13,7 @@ import sys
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 SERVER_NAME = "paper-craft-dfm-mcp"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.1.1"
 PROTOCOL_VERSION = "2024-11-05"
 
 Point = Tuple[float, float]
@@ -490,8 +490,8 @@ TOOLS: List[Dict[str, Any]] = [
     {
         "name": "audit_2d_cutout_dfm",
         "description": (
-            "对任意 2D 平面镂空多边形（如镂空书签、对折贺卡、纸灯展开图、激光切割薄片）"
-            "执行纯 Python 零依赖确定性 DFM 审计：悬空孤岛检测、线段级折线安全距、外框边距、胶舌禁切带与 A4 尺寸校核。"
+            "给 2D 剪纸、镂空书签、对折贺卡、纸灯展开图或激光切割图纸做“裁切前体检”："
+            "检查有没有一剪就掉的悬空纸片、切口有没有压到折线或纸边、有没有超出 A4 纸范围（纯 Python 标准库，零外部依赖）。"
         ),
         "inputSchema": {
             "type": "object",
@@ -527,8 +527,8 @@ TOOLS: List[Dict[str, Any]] = [
     {
         "name": "recommend_bridge_placement",
         "description": (
-            "为悬空孤岛评估北/南/东/西四个方向的连接桥候选位，结合纸材克重桥宽（120g/180g/250g）、"
-            "折线避让与主体保护区（如拱环/题字区），返回合法连接桥坐标与推荐方向。"
+            "发现会掉落的悬空纸片时，自动评估上/下/左/右四个方向的纸筋连接位，"
+            "按纸张厚薄（120g/180g/250g）自动选合适桥宽，避开折线和不想破坏的主体图案区域。"
         ),
         "inputSchema": {
             "type": "object",
@@ -554,8 +554,7 @@ TOOLS: List[Dict[str, Any]] = [
     {
         "name": "verify_export_gate",
         "description": (
-            "导出前门控校验：核验 DFM 审计已通过、几何快照 SHA-256 一致且所有用户锁定参数零漂移，"
-            "任一项不满足即返回结构化拦截码并拒绝放行。"
+            "打印或切割导出前的最后一道把关：核对图纸确实已经体检通过、版本号没被改过、且用户锁定的尺寸没被偷偷改动，任一项不满足就拦下来。"
         ),
         "inputSchema": {
             "type": "object",

@@ -1,24 +1,35 @@
-# paper-craft-dfm-mcp
+# 2D 剪纸与镂空图纸检查工具（`paper-craft-dfm-mcp`）
 
-零外部依赖的 `stdio-mcp` 确定性 2D 几何审计服务，面向 **openJiuwen Agent Core / Agentic Hub** 及任意支持 MCP 协议的智能体框架，为 2D 纸艺镂空、镂空书签、对折贺卡、纸灯展开图及激光切割薄片提供可制造性（DFM）检查。
+让 AI 画镂空书签、对折贺卡、剪纸窗花、折纸灯罩或激光切割图时，经常出现**画着好看、真剪必废**的情况：
+- **一剪就掉**：中间的图案没和外框连着，剪完直接掉出来；
+- **一折就撕**：切口压到折线或太靠纸边，一折就裂开；
+- **暗改尺寸**：用户明明锁定了长宽，模型为了省事偷偷改掉。
 
-## 环境要求（零外部依赖）
+把这个工具接给你的智能体，就能在出图前自动把关，告诉 AI 哪里会剪坏、怎么连桥才不毁图案。
 
-- 仅需 **Python 3.10+**（全部基于 Python 标准库实现）
-- **无需 `pip install`，无需 Node.js，无需任何第三方包或网络访问**
-- 解压即可直接运行：`python3 server.py`
+---
 
-## 提供工具（与 `server.py` 严格一一对应）
+## 为什么很好用（零配置、开箱即用）
 
-| 工具名 | 适用场景 | 核心输出 |
+- **零外部依赖**：全部用 Python 3 自带标准库写成；
+- **不用 `pip install`，不用装 Node.js，不用连外网**；
+- 解压后直接运行 `python3 server.py` 就能用。
+
+---
+
+## 提供哪 3 个工具？
+
+| 工具名 | 一句话说明 | 常见用法 |
 | --- | --- | --- |
-| `audit_2d_cutout_dfm` | 任意 2D 镂空多边形（书签、贺卡、薄片、纸灯展开图） | `dfm_passed`, `island_count`, `min_crease_clearance_mm`, `min_margin_mm`, `fits_a4`, `warnings`, `geometry_sha256` |
-| `recommend_bridge_placement` | 为悬空孤岛筛选不压折线、不伤主体保护区的连接桥方向 | `recommended_direction`, `valid_directions`, `recommended_bridge_width_mm`, `candidates` |
-| `verify_export_gate` | 导出前核验 DFM 通过状态、快照 SHA-256 一致性与锁定参数零漂移 | `export_allowed`, `gate_code`, `violations` |
+| `audit_2d_cutout_dfm` | **图纸体检** | 查有没有一剪就掉的悬空纸片、切口有没有压到折线/纸边、能不能打在一张 A4 纸上 |
+| `recommend_bridge_placement` | **自动找搭桥位** | 发现悬空纸片时，按纸厚（120g/180g/250g）从上/下/左/右挑一个不压折线、不挡主体图案的连接桥 |
+| `verify_export_gate` | **导出前把关** | 核对图纸确实体检通过、且用户锁定的尺寸没被偷偷改动，没问题才放行导出 |
 
-## 快速启动与自检（开箱即用）
+---
 
-### 1. 直接通过标准输入输出（stdio）自检
+## 30 秒快速试跑（直接复制）
+
+在解压目录里运行下面一行命令，就能看到工具列表正常返回：
 
 ```bash
 printf '%s\n' \
@@ -27,7 +38,7 @@ printf '%s\n' \
   | python3 server.py
 ```
 
-### 2. 在 MCP 客户端中配置（`mcp.json`）
+在支持 MCP 的客户端（如 openJiuwen / Cursor / Claude Desktop）里，直接按 `mcp.json` 配置即可：
 
 ```json
 {
@@ -35,17 +46,17 @@ printf '%s\n' \
     "paper-craft-dfm-mcp": {
       "command": "python3",
       "args": ["server.py"],
-      "env": {
-        "PYTHONUNBUFFERED": "1"
-      }
+      "env": { "PYTHONUNBUFFERED": "1" }
     }
   }
 }
 ```
 
-## 调用示例
+---
 
-### 示例 1：50 × 150 mm 镂空书签（检出环形悬空孤岛）
+## 两个一看就懂的使用例子
+
+### 例子 1：50 × 150 mm 镂空书签（自动抓出“一剪就掉”的纸片）
 
 ```json
 {
@@ -63,9 +74,9 @@ printf '%s\n' \
 }
 ```
 
-预期返回：`dfm_passed: false`、`island_count: 1`、`warnings[0].code: "STRANDED_ISLAND"`。
+返回结果：`dfm_passed: false`、`island_count: 1`（提示中间有一块悬空纸片，需要补连接桥）。
 
-### 示例 2：140 × 100 mm 对折贺卡（线段级检出斜向压折线）
+### 例子 2：140 × 100 mm 对折贺卡（自动抓出“横穿折线”的切口）
 
 ```json
 {
@@ -80,20 +91,4 @@ printf '%s\n' \
 }
 ```
 
-预期返回：`dfm_passed: false`、`min_crease_clearance_mm: 0.0`、`warnings[0].code: "CREASE_INTRUSION"`（即使全部顶点距 `x=70 mm` 均大于 10 mm，线段级检测仍精准拦截横切折线）。
-
-### 示例 3：保护上方拱环时的连接桥推荐
-
-```json
-{
-  "island_polygon": [[42, 42], [58, 42], [58, 58], [42, 58]],
-  "outer_cutout": [[30, 30], [70, 30], [70, 70], [30, 70]],
-  "fold_lines_x_mm": [72],
-  "paper_grade": "180g",
-  "protected_zones": [
-    {"name": "top_arch", "bbox": [35, 60, 65, 72]}
-  ]
-}
-```
-
-预期返回：`north` 因穿越 `top_arch` 被排除、`east` 因距折线 `x=72 mm` 仅 2 mm 被排除，自动推荐合法桥位（`south` / `west`）。
+返回结果：`dfm_passed: false`、`min_crease_clearance_mm: 0.0`（即使四个角离中间折线 `x=70 mm` 都超过 10 mm，斜边本身穿过了折线，也会被精准拦下来）。
