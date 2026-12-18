@@ -68,10 +68,11 @@
 
 ---
 
-## 三、openJiuwen 开源社区 Issue / PR 贡献
+## 三、openJiuwen 开源社区 Issue 贡献（已正式提交）
 
-在深度接入 `openjiuwen==0.1.21` 开发过程中，我们整理了 2 项真实复现的框架改进与兼容性修复提案（完整正文与复现步骤见 [`ecosystem/openjiuwen_issue_pr_drafts.md`](openjiuwen_issue_pr_drafts.md)）：
-1. **Bug fix / Compatibility（PR 提案）**：修复 `openjiuwen/core/common/clients/connector_pool.py:17`（`ConnectorPoolConfig`）与 `http_client.py:22`（`SessionConfig`）在 Pydantic v2.14 下的 `class Config:` 弃用警告，迁移至 `model_config = ConfigDict(...)`；
-2. **Feature / Reliability（Issue 提案）**：建议在 `WorkflowConfig` 中显式支持与长思考模型 `ModelRequestConfig.timeout` 对齐的执行超时参数，并在 `AgentRail.before_tool_call` 中提供一等结构化 `RailDecision / block_reason` 回传契约，方便业务前端区分护栏硬拦截与工具运行错误。
+在深度接入 `openjiuwen==0.1.21` 开发过程中，我们围绕长思考模型与确定性护栏场景向官方仓库 [`openJiuwen-ai/agent-core`](https://github.com/openJiuwen-ai/agent-core) 提交了真实复现的框架改进提案，并完成了上游主干源码核验：
 
-> 注：以上两项社区提案待提交至 `openJiuwen-ai/agent-core` 后，将把实际 GitHub Issue / PR 编号与链接补充回本报告与答辩 PPT。
+1. **Feature / Reliability Issue（已正式提交）**：[`openJiuwen-ai/agent-core#4130`](https://github.com/openJiuwen-ai/agent-core/issues/4130) — `[Feature]: Add structured tool-call block decision in AgentRail.before_tool_call and align Workflow timeout with ModelRequestConfig.timeout`
+   - 核对上游最新 `main`（`openjiuwen/core/single_agent/rail/base.py`）确认 `AgentCallbackContext` 尚缺单次工具调用的结构化前置拦截契约，提出 `ToolBlockDecision` / `ctx.block_tool_call(...)` 设计，便于业务层区分确定性护栏拦截与工具运行错误并透传至 `Workflow` 审计日志；
+   - 结合真实长思考模型（`Qwen4-35B-A3B`、`ModelRequestConfig(timeout=180)`）与默认 60s `WORKFLOW_EXECUTE_TIMEOUT` 冲突（关联 `#2845`），建议在 `WorkflowConfig` / `Runner.run_workflow(...)` 支持显式超时并在配置失配时给出清晰告警。
+2. **兼容性问题核验（避免重复提过期 PR）**：针对 `openjiuwen==0.1.21` 在 Pydantic v2.14 下的 `ConnectorPoolConfig` / `SessionConfig` `class Config:` 弃用警告（对应上游 `#3728`），经核对上游最新 `main` 已完成 `ConfigDict` 迁移，故未提交重复 PR，完整复现记录留存于 [`ecosystem/openjiuwen_issue_pr_drafts.md`](openjiuwen_issue_pr_drafts.md)。
