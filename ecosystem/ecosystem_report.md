@@ -28,10 +28,11 @@
 
 我们将「纹造智作」中最具跨场景复用价值的确定性几何审计引擎与约束门控方法论抽离出来，打包为 **2 项独立可运行资产**，均已于 **2026-12-14** 以 **公开（Public）** 形态上传至 **openJiuwen Agentic Hub** 进入审核队列：
 
-### 资产 1：MCP 连接器 — `paper-craft-dfm-mcp`（v1.1.0，零外部依赖独立版）
+### 资产 1：MCP 连接器 — `paper-craft-dfm-mcp`（v1.1.1，零外部依赖独立版）
 - **资产类型**：连接器（`stdio-mcp`）
-- **Agentic Hub `plugin_id`**：`27c8b9c166ba4085a54ec65a013a0de5`（当前状态：公开审核中，2026-12-18 按审核意见重构为零外部依赖 v1.1.0 重提；原 v1.0.0 审核意见已完整响应并闭环）
-- **仓库源码与发布包**：`ecosystem_assets/paper-craft-dfm-mcp/`、`evidence/ecosystem/paper-craft-dfm-mcp-1.1.0.zip`（SHA-256：`18579ca907d5280393f9ace7d932506e880ba52f3f05ce201b32c4e2c6699316`）
+- **显示名**：`2D 剪纸与镂空图纸检查工具（防剪断、防撕边）`
+- **Agentic Hub `plugin_id`**：`27c8b9c166ba4085a54ec65a013a0de5`（当前状态：公开审核中，2026-12-18 按审核意见重构为零外部依赖并改写为通俗中文 v1.1.1 更新提交）
+- **仓库源码与发布包**：`ecosystem_assets/paper-craft-dfm-mcp/`、`evidence/ecosystem/paper-craft-dfm-mcp-1.1.1.zip`（SHA-256：`9a605189b5d7a2f9d0c1ee99a7676bb354ba790c5c43d09358a8c515f879da33`）
 - **功能与通用复用价值**：
   - **纯 Python 3.10+ 标准库实现、零外部依赖**（无需 `pip install` 或 Node.js，解压后 `python3 server.py` 开箱即用）；
   - 提供 `audit_2d_cutout_dfm`、`recommend_bridge_placement`、`verify_export_gate` 3 个标准 MCP 工具；
@@ -53,10 +54,11 @@
   }
   ```
 
-### 资产 2：通用技能 — `craft-dfm-guard`（v1.0.0）
+### 资产 2：通用技能 — `craft-dfm-guard`（v1.1.0，通俗中文 3 步指南版）
 - **资产类型**：Skill（通用智能体技能）
-- **Agentic Hub `plugin_id`**：`1d028e1a708e489aac419b3a1664e5a8`（当前状态：公开审核中，2026-12-14 提交）
-- **仓库源码与发布包**：`ecosystem_assets/craft-dfm-guard/`、`evidence/ecosystem/craft-dfm-guard-1.0.0.zip`
+- **显示名**：`2D 纸艺与切割防翻车检查技能`
+- **Agentic Hub `plugin_id`**：`536d5d7e25dd4b4b84d861c7f99a278c`（当前状态：公开审核中，2026-12-18 按审核意见精简为通俗中文 3 步指南与 30 秒可复制示例重提）
+- **仓库源码与发布包**：`ecosystem_assets/craft-dfm-guard/`、`evidence/ecosystem/craft-dfm-guard-1.1.0.zip`
 - **功能与通用复用价值**：
   - 沉淀了“锁定约束 → 矢量构图 → 确定性审计 → 主体语义保护修补 → 快照哈希导出门控”的标准 5 步规范（`SKILL.md`）；
   - 附带**零外部依赖的可执行导出门控脚本** `scripts/verify_dfm_gate.py`（输入审计 JSON 与 `expected_sha`，仅在全部硬约束通过且哈希一致时返回退出码 `0`，否则返回退出码 `2` 并列出拒绝原因）以及三档纸材经验阈值参考表 `references/dfm_checklist.md`。
