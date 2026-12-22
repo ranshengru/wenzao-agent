@@ -39,6 +39,19 @@ function projectIntros(){
 
 export default defineConfig({
   plugins:[projectIntros()],
+  server:{
+    proxy:{
+      '/workshop/api':{
+        target:process.env.WENZAO_API_TARGET||'http://127.0.0.1:8767',
+        changeOrigin:true,
+        rewrite:p=>p.replace(/^\/workshop/,''),
+      },
+      '/api':{
+        target:process.env.WENZAO_API_TARGET||'http://127.0.0.1:8767',
+        changeOrigin:true,
+      },
+    },
+  },
   build:{
     rolldownOptions:{
       input:{
