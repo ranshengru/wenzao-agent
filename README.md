@@ -16,7 +16,7 @@
 - **纯大模型直接画图必翻车**：生成的镂空图案往往包含一剪就脱落的悬空孤岛（Stranded Islands）、横切折线的刀口、过窄易撕裂的纸筋，或为了迎合指令擅自改写用户锁定的尺寸与安全红线；
 - **固定模板/表单脚本局限大**：只能调预设滑块，听不懂开放式创意描述（如“小猫在月下钓鱼”“江南夜雨拱桥与远山”），也无法在“保住主体轮廓”与“满足结构可制造性”之间做语义权衡。
 
-因此，「纹造智作」基于 **`openjiuwen==0.1.21`** 构建了**三阶段 `Workflow` + `ReActAgent` + `WenzaoConstraintRail` 前置硬拦截 + 确定性 2D 矢量 DFM 几何内核**的完整闭环，并与「纹造工坊」3D 实时亮灯舞台、24 种可折叠灯身造型、0ms 交互式 2D 微调及 A4 原尺寸打印系统深度打通，实现**“一句话创意 → 3D 亮灯预览 → 可制造性审计与语义修补 → A4 纸样打印与实体折装”**。
+因此，「纹造智作」基于 **`openjiuwen>=0.1.21`（线上实跑 `0.1.22`）** 构建了**三阶段 `Workflow` + `ReActAgent` + `WenzaoConstraintRail` 前置硬拦截 + 确定性 2D 矢量 DFM 几何内核**的完整闭环，并与「纹造工坊」3D 实时亮灯舞台、24 种可折叠灯身造型、0ms 交互式 2D 微调及 A4 原尺寸打印系统深度打通，实现**“一句话创意 → 3D 亮灯预览 → 可制造性审计与语义修补 → A4 纸样打印与实体折装”**。
 
 ---
 
@@ -28,7 +28,7 @@
 2. **“审计员只算账、Agent 做语义决策”的清晰边界**
    - 确定性几何内核负责 5 维 DFM 硬审计（孤岛连通性、线段级 F1/F2 折线 ±4 mm 禁切带、14 mm 胶舌边缘安全距、A4 边界、三档纸材 `120g/180g/250g` 动态桥宽/纸筋下限）并输出合法候选桥位；
    - openJiuwen Agent 根据用户保护主体/文字的语义意图自主决策补桥位置、平移缩放或局部修改，**严禁通过删除受保护主体骗取绿灯**。
-3. **openJiuwen `v0.1.21` 原生三阶段 `Workflow` + `WenzaoConstraintRail` 前置硬拦截**
+3. **openJiuwen 原生三阶段 `Workflow` + `WenzaoConstraintRail` 前置硬拦截**
    - 主链路执行 `ScopeAndLockComponent → DesignReActComponent → IndependentAuditComponent`；
    - `WenzaoConstraintRail(AgentRail)` 在 `before_tool_call` 中通过 openJiuwen 原生 `_skip_tool_calls` 机制拦停企图越权修改锁定约束或绕过复检的调用（自动化红绿对照已验证违规工具体执行次数为 `0`）。
 4. **单一几何真相源（SSOT）与可信打印交付**
@@ -58,18 +58,18 @@
 
 ---
 
-## 四、openJiuwen 生态贡献
+## 四、openJiuwen 生态贡献（均已正式上架 / 官方受理）
 
-已将核心通用能力抽离为 **2 项独立可复用资产** 并提交至 **openJiuwen Agentic Hub** 公开审核队列（详见 [`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)）：
-1. **MCP 连接器 `paper-craft-dfm-mcp`（v1.0.0）** — `plugin_id: ceb36ccb19e74392a69f32939318bf1a`（`ecosystem_assets/paper-craft-dfm-mcp/`），支持任意 2D 镂空书签、对折贺卡、纸灯与平面激光切割的确定性 DFM 审计。
-2. **通用技能 `craft-dfm-guard`（v1.0.0）** — `plugin_id: 1d028e1a708e489aac419b3a1664e5a8`（`ecosystem_assets/craft-dfm-guard/`），内置标准 DFM 审核规程与零依赖快照哈希导出门控脚本 `verify_dfm_gate.py`。
-3. **社区 Issue/PR 贡献草稿**：基于接入 `openjiuwen v0.1.21` 真实踩坑沉淀的 2 份提案见 [`ecosystem/openjiuwen_issue_pr_drafts.md`](ecosystem/openjiuwen_issue_pr_drafts.md)。
+已将核心通用能力抽离为 **2 项零外部依赖独立可复用资产**，均已通过审核并在 **openJiuwen Agentic Hub** 公开上架（详见 [`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)）：
+1. **MCP 连接器 `paper-craft-dfm-mcp`（v1.1.1 · 已公开上架）** — `2D 剪纸与镂空图纸检查工具（防剪断、防撕边）`，`plugin_id: 27c8b9c166ba4085a54ec65a013a0de5`，公开地址：https://agentichub.openjiuwen.com/assets/27c8b9c166ba4085a54ec65a013a0de5?version=1.1.1 （纯 Python 3.10+ 标准库、零外部依赖）。
+2. **通用技能 `craft-dfm-guard`（v1.1.0 · 已公开上架）** — `2D 纸艺与切割防翻车检查技能`，`plugin_id: 536d5d7e25dd4b4b84d861c7f99a278c`，公开地址：https://agentichub.openjiuwen.com/assets/536d5d7e25dd4b4b84d861c7f99a278c?version=1.1.0 （通俗中文 3 步防翻车指南 + 零依赖导出门控脚本 `verify_dfm_gate.py`）。
+3. **官方社区 Feature Issue（`status/ACCEPTED` 已受理）**：[`openJiuwen-ai/agent-core#4130`](https://github.com/openJiuwen-ai/agent-core/issues/4130) — 围绕长思考模型 `Workflow` 超时对齐与 `AgentRail.before_tool_call` 结构化拦截契约提出改进提案，已获官方正式受理并进入评估。
 
 ---
 
-## 五、快速启动（本地 / 一键脚本 / Docker）
+## 五、快速启动（本地后端 + 3D 工坊前端 / Docker）
 
-### 方式 1：一键启动脚本（macOS / Linux）
+### 方式 1：一键启动 Agent 后端（macOS / Linux）
 ```bash
 git clone https://github.com/ranshengru/wenzao-agent.git
 cd wenzao-agent
@@ -77,7 +77,14 @@ cp .env.example .env   # 可选：填写 WENZAO_BASE_URL / WENZAO_API_KEY / WENZ
 ./start.sh             # 自动创建 .venv、安装依赖并监听 http://127.0.0.1:8767
 ```
 
-### 方式 2：Docker 一键冷启动
+### 方式 2：启动完整 3D 纹造工坊前端（复现视频中的 3D 亮灯与 2D 微调）
+```bash
+cd workshop
+npm ci
+npm run dev            # 启动 Vite 开发服务器并与后端 /api 联调（生产构建：npm run build）
+```
+
+### 方式 3：Docker 一键冷启动
 ```bash
 cp .env.example .env
 docker compose up --build -d
@@ -91,13 +98,14 @@ curl http://127.0.0.1:8765/api/health
 ## 六、仓库目录导航
 
 - `wenzao/`：FastAPI 服务、openJiuwen Workflow/ReAct 编排、`WenzaoConstraintRail`、用户隔离存储、实时进度与限流控制
+- `workshop/`：「纹造工坊」完整前端源码（3D 实时亮灯舞台、24 种灯身造型、2D 零延迟微调、A4 打印导出与 50 项前端测试）
 - `geometry/`：确定性 2D 矢量 DSL 与 5 维 DFM 审计引擎（`vector_dsl.js`、`hexagon_lamp.js`、`worker.mjs`）
-- `mcp_server/` & `ecosystem_assets/`：`paper-craft-dfm-mcp` 与 `craft-dfm-guard` 生态资产源码
-- `tests/`：自动化测试集（13 项 Node 几何与矢量 DSL 测试 + Python 后端/护栏/MCP/产品主链测试）
-- `docs/`：[系统架构设计](docs/architecture.md)、[核心技术方案](docs/technical_solution.md)、[部署与运行说明](docs/deployment.md)、[演示视频分镜脚本](docs/DEMO_VIDEO_STORYBOARD.md)
-- `ecosystem/`：[openJiuwen 生态使用与贡献报告](ecosystem/ecosystem_report.md)、[社区 Issue/PR 提案](ecosystem/openjiuwen_issue_pr_drafts.md)
-- `evidence/`：24 题留出评测日志、双语义意图桥位对照记录、Agentic Hub 资产包与试制证据
+- `mcp_server/` & `ecosystem_assets/`：`paper-craft-dfm-mcp`（v1.1.1 零依赖版）与 `craft-dfm-guard`（v1.1.0）生态资产源码
+- `tests/`：自动化测试集（**48 项 Python 后端/护栏/MCP 测试 + 13 项 Node 几何测试 + 50 项工坊前端测试 = 111 项全部通过**）
+- `docs/`：[系统架构设计](docs/architecture.md)、[核心技术方案](docs/technical_solution.md)、[部署与运行说明](docs/deployment.md)
+- `ecosystem/`：[openJiuwen 生态使用与贡献报告](ecosystem/ecosystem_report.md)
+- `evidence/`：24 题留出评测日志、双语义意图桥位对照记录与试制证据（见 [GitHub 仓库](https://github.com/ranshengru/wenzao-agent/tree/main/evidence)）
 
 ## 七、开源许可与合规声明
 
-本项目采用 [Apache-2.0](LICENSE) 开源许可。第三方开源依赖与许可清单见 [THIRD_PARTY.md](THIRD_PARTY.md)，六棱纸灯既有静态纹样复用边界说明见 [geometry/PROVENANCE.json](geometry/PROVENANCE.json)。
+本项目采用 [Apache-2.0](https://github.com/ranshengru/wenzao-agent/blob/main/LICENSE) 开源许可。第三方开源依赖与许可清单见 [THIRD_PARTY.md](https://github.com/ranshengru/wenzao-agent/blob/main/THIRD_PARTY.md)，六棱纸灯既有静态纹样复用边界说明见 [geometry/PROVENANCE.json](https://github.com/ranshengru/wenzao-agent/blob/main/geometry/PROVENANCE.json)。

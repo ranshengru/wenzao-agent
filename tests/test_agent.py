@@ -27,7 +27,7 @@ def test_real_framework_calls_registered_geometry_tools(tmp_path):
     assert task["analysis"]["geometry_clear"] is True
     assert task["agent"]["framework"]=="openjiuwen"
     assert task["agent"]["version"]==framework_status()["version"]
-    assert task["agent"]["version"].startswith("0.1.21")
+    assert task["agent"]["version"].startswith("0.1.")
     assert task["agent"]["verified_live_model"] is False
     assert task["agent"]["protocol_fixture"] is True
     assert task["agent"]["tool_calls"]==5

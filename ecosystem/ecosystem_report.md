@@ -2,7 +2,7 @@
 
 > **开源仓库**：https://github.com/ranshengru/wenzao-agent  
 > **在线体验**：https://project.zhangtim.cn/workshop/  
-> **openJiuwen 版本**：`openjiuwen==0.1.21`
+> **openJiuwen 版本**：`openjiuwen>=0.1.21`（线上实跑 `0.1.22`）
 
 ---
 
@@ -24,14 +24,15 @@
 
 ---
 
-## 二、openJiuwen Agentic Hub 生态资产贡献（2 项已提审）
+## 二、openJiuwen Agentic Hub 生态资产贡献（2 项均已通过审核并公开上架）
 
-我们将「纹造智作」中最具跨场景复用价值的确定性几何审计引擎与约束门控方法论抽离出来，打包为 **2 项独立可运行资产**，均已于 **2026-12-14** 以 **公开（Public）** 形态上传至 **openJiuwen Agentic Hub** 进入审核队列：
+我们将「纹造智作」中最具跨场景复用价值的确定性几何审计引擎与约束门控方法论抽离出来，打包为 **2 项零外部依赖、独立可运行资产**，均已通过人工审核并在 **openJiuwen Agentic Hub** 正式公开上架：
 
-### 资产 1：MCP 连接器 — `paper-craft-dfm-mcp`（v1.1.1，零外部依赖独立版）
+### 资产 1：MCP 连接器 — `paper-craft-dfm-mcp`（v1.1.1，已公开上架）
 - **资产类型**：连接器（`stdio-mcp`）
 - **显示名**：`2D 剪纸与镂空图纸检查工具（防剪断、防撕边）`
-- **Agentic Hub `plugin_id`**：`27c8b9c166ba4085a54ec65a013a0de5`（当前状态：公开审核中，2026-12-18 按审核意见重构为零外部依赖并改写为通俗中文 v1.1.1 更新提交）
+- **Agentic Hub `plugin_id`**：`27c8b9c166ba4085a54ec65a013a0de5`（状态：**`APPROVED` · 已公开上架**）
+- **公开详情地址**：https://agentichub.openjiuwen.com/assets/27c8b9c166ba4085a54ec65a013a0de5?version=1.1.1
 - **仓库源码与发布包**：`ecosystem_assets/paper-craft-dfm-mcp/`、`evidence/ecosystem/paper-craft-dfm-mcp-1.1.1.zip`（SHA-256：`9a605189b5d7a2f9d0c1ee99a7676bb354ba790c5c43d09358a8c515f879da33`）
 - **功能与通用复用价值**：
   - **纯 Python 3.10+ 标准库实现、零外部依赖**（无需 `pip install` 或 Node.js，解压后 `python3 server.py` 开箱即用）；
@@ -54,10 +55,11 @@
   }
   ```
 
-### 资产 2：通用技能 — `craft-dfm-guard`（v1.1.0，通俗中文 3 步指南版）
+### 资产 2：通用技能 — `craft-dfm-guard`（v1.1.0，已公开上架）
 - **资产类型**：Skill（通用智能体技能）
 - **显示名**：`2D 纸艺与切割防翻车检查技能`
-- **Agentic Hub `plugin_id`**：`536d5d7e25dd4b4b84d861c7f99a278c`（当前状态：公开审核中，2026-12-18 按审核意见精简为通俗中文 3 步指南与 30 秒可复制示例重提）
+- **Agentic Hub `plugin_id`**：`536d5d7e25dd4b4b84d861c7f99a278c`（状态：**`APPROVED` · 已公开上架**）
+- **公开详情地址**：https://agentichub.openjiuwen.com/assets/536d5d7e25dd4b4b84d861c7f99a278c?version=1.1.0
 - **仓库源码与发布包**：`ecosystem_assets/craft-dfm-guard/`、`evidence/ecosystem/craft-dfm-guard-1.1.0.zip`
 - **功能与通用复用价值**：
   - 沉淀了“锁定约束 → 矢量构图 → 确定性审计 → 主体语义保护修补 → 快照哈希导出门控”的标准 5 步规范（`SKILL.md`）；
@@ -70,11 +72,11 @@
 
 ---
 
-## 三、openJiuwen 开源社区 Issue 贡献（已正式提交）
+## 三、openJiuwen 开源社区 Issue 贡献（已获官方 `status/ACCEPTED` 受理）
 
-在深度接入 `openjiuwen==0.1.21` 开发过程中，我们围绕长思考模型与确定性护栏场景向官方仓库 [`openJiuwen-ai/agent-core`](https://github.com/openJiuwen-ai/agent-core) 提交了真实复现的框架改进提案，并完成了上游主干源码核验：
+在深度接入 `openjiuwen` 开发过程中，我们围绕长思考模型与确定性护栏场景向官方仓库 [`openJiuwen-ai/agent-core`](https://github.com/openJiuwen-ai/agent-core) 提交了真实复现的框架改进提案，并获官方正式受理：
 
-1. **Feature / Reliability Issue（已正式提交）**：[`openJiuwen-ai/agent-core#4130`](https://github.com/openJiuwen-ai/agent-core/issues/4130) — `[Feature]: Add structured tool-call block decision in AgentRail.before_tool_call and align Workflow timeout with ModelRequestConfig.timeout`
+1. **Feature / Reliability Issue（`status/ACCEPTED` 官方已受理）**：[`openJiuwen-ai/agent-core#4130`](https://github.com/openJiuwen-ai/agent-core/issues/4130) — `[Feature]: Add structured tool-call block decision in AgentRail.before_tool_call and align Workflow timeout with ModelRequestConfig.timeout`（已自动同步至 GitCode `openJiuwen/agent-core#2853` 并指派负责人评估）
    - 核对上游最新 `main`（`openjiuwen/core/single_agent/rail/base.py`）确认 `AgentCallbackContext` 尚缺单次工具调用的结构化前置拦截契约，提出 `ToolBlockDecision` / `ctx.block_tool_call(...)` 设计，便于业务层区分确定性护栏拦截与工具运行错误并透传至 `Workflow` 审计日志；
    - 结合真实长思考模型（`Qwen4-35B-A3B`、`ModelRequestConfig(timeout=180)`）与默认 60s `WORKFLOW_EXECUTE_TIMEOUT` 冲突（关联 `#2845`），建议在 `WorkflowConfig` / `Runner.run_workflow(...)` 支持显式超时并在配置失配时给出清晰告警。
 2. **兼容性问题核验（避免重复提过期 PR）**：针对 `openjiuwen==0.1.21` 在 Pydantic v2.14 下的 `ConnectorPoolConfig` / `SessionConfig` `class Config:` 弃用警告（对应上游 `#3728`），经核对上游最新 `main` 已完成 `ConfigDict` 迁移，故未提交重复 PR，完整复现记录留存于 [`ecosystem/openjiuwen_issue_pr_drafts.md`](openjiuwen_issue_pr_drafts.md)。
